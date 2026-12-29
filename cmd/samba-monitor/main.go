@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Ost99/ha-samba-monitor/internal/monitor"
+	"github.com/Ost99/ha-samba-monitor/internal/mqtt"
 	"github.com/Ost99/ha-samba-monitor/internal/samba"
 	"github.com/Ost99/ha-samba-monitor/internal/traffic"
 )
@@ -35,6 +36,18 @@ func main() {
 	window := flag.Duration("recent-window", 5*time.Minute, "recent activity window for ordinary handles and TCP traffic")
 	backupWindow := flag.Duration("backup-recent-window", 30*time.Minute, "recent activity window for configured backup shares")
 	threshold := flag.Uint64("threshold", 4096, "significant combined TCP bytes per second")
+	idle := flag.Duration("idle-samba-interval", time.Minute, "Samba polling interval with no connections")
+	var broker mqtt.Config
+	flag.StringVar(&broker.Broker, "mqtt-broker", "", "publish continuously to tcp://host:port or ssl://host:port")
+	flag.StringVar(&broker.Username, "mqtt-username", "", "MQTT account")
+	flag.StringVar(&broker.PasswordFile, "mqtt-password-file", "", "path to broker password")
+	flag.StringVar(&broker.CAFile, "mqtt-ca-file", "", "PEM trust root for broker TLS")
+	flag.StringVar(&broker.Prefix, "mqtt-prefix", "samba-monitor", "MQTT state topic prefix")
+	flag.StringVar(&broker.Discovery, "discovery-prefix", "homeassistant", "Home Assistant discovery prefix")
+	flag.DurationVar(&broker.Heartbeat, "mqtt-heartbeat", time.Minute, "maximum time between summaries")
+	flag.IntVar(&broker.MaxDetails, "mqtt-details-limit", 65536, "maximum session attributes in bytes")
+	flag.BoolVar(&broker.Filenames, "mqtt-filenames", false, "publish relative filenames")
+	flag.BoolVar(&broker.Identities, "mqtt-identities", false, "publish usernames, share names and visible client addresses")
 	var backupShares []string
 	flag.Func("backup-share", "SMB share name to mark as backup activity (repeatable)", func(name string) error {
 		name = strings.TrimSpace(name)
@@ -45,11 +58,22 @@ func main() {
 		return nil
 	})
 	flag.Parse()
-	if *showVersion && !*once && !*watch && flag.NArg() == 0 {
+	publishing := broker.Broker != ""
+	modes := 0
+	for _, enabled := range []bool{*showVersion, *once, *watch, publishing} {
+		if enabled {
+			modes++
+		}
+	}
+	if modes != 1 || flag.NArg() != 0 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	if *showVersion {
 		fmt.Println("samba-monitor", version)
 		return
 	}
-	if flag.NArg() != 0 || *showVersion || *once == *watch || *interval <= 0 || *window <= 0 || *backupWindow <= 0 || *threshold == 0 || strings.TrimSpace(*server) == "" {
+	if *idle <= 0 || *interval <= 0 || *window <= 0 || *backupWindow <= 0 || *threshold == 0 || strings.TrimSpace(*server) == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -60,7 +84,15 @@ func main() {
 	if *once {
 		err = runOnce(ctx, os.Stdout, command, traffic.Collect, engine)
 	} else {
-		err = runWatch(ctx, os.Stdout, command, traffic.Collect, engine, *interval)
+		var publisher *mqtt.Publisher
+		if publishing {
+			broker.Server = *server
+			broker.Interval = *interval
+			publisher, err = mqtt.New(broker)
+		}
+		if err == nil {
+			err = runWatch(ctx, os.Stdout, command, traffic.Collect, engine, *interval, *idle, publisher)
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -101,15 +133,33 @@ func runOnce(ctx context.Context, out io.Writer, command string, collect func(ui
 	return trafficErr
 }
 
-func runWatch(ctx context.Context, out io.Writer, command string, collect func(uint16) (traffic.Sample, error), engine *monitor.Engine, interval time.Duration) error {
+func runWatch(ctx context.Context, out io.Writer, command string, collect func(uint16) (traffic.Sample, error), engine *monitor.Engine, interval, idleInterval time.Duration, publisher *mqtt.Publisher) error {
+	if publisher != nil {
+		worker, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() { defer close(done); publisher.Run(worker) }()
+		defer func() { cancel(); <-done }()
+	}
 	var previous traffic.Sample
+	var idle monitor.IdlePoll
+	var snapshot *samba.Snapshot
 	enc := json.NewEncoder(out)
 	return monitor.Poll(ctx, interval, func() error {
-		snapshot, sambaErr := samba.Collect(ctx, command, 4*time.Second)
+		current, trafficErr := collect(smbPort)
+		connected := len(current.Sockets) > 0
+		now := time.Now()
+		due := idle.Due(now, idleInterval, connected, trafficErr != nil)
+		if publisher != nil && publisher.NeedsSnapshot() {
+			due = true
+		}
+		var sambaErr error
+		if due {
+			snapshot, sambaErr = samba.Collect(ctx, command, 4*time.Second)
+			idle.Record(now, snapshot, connected || trafficErr != nil)
+		}
 		if ctx.Err() != nil {
 			return nil
 		}
-		current, trafficErr := collect(smbPort)
 		result := observation{Snapshot: snapshot}
 		if trafficErr == nil {
 			var sessions map[string]samba.Session
@@ -125,7 +175,15 @@ func runWatch(ctx context.Context, out io.Writer, command string, collect func(u
 		if err := errors.Join(sambaErr, trafficErr); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
-		result.Monitor = engine.Observe(time.Now(), snapshot, result.Traffic)
+		if due {
+			result.Monitor = engine.Observe(time.Now(), snapshot, result.Traffic)
+		} else {
+			result.Monitor = engine.ObserveIdle(time.Now(), snapshot, result.Traffic)
+		}
+		if publisher != nil {
+			publisher.Submit(mqtt.Frame{Samba: snapshot, Traffic: result.Traffic, Monitor: result.Monitor})
+			return nil
+		}
 		return enc.Encode(result)
 	})
 }

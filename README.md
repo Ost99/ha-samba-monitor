@@ -59,8 +59,18 @@ Watch mode reports collector failures on stderr and retries on the next poll.
 A failed Samba collection omits the raw Samba fields and sets
 `monitor.sessions` to null. A failed TCP collection sets `traffic` to null.
 
-The collector targets Samba 4.22.11. MQTT and Home Assistant support are
-still planned.
+The collector targets Samba 4.22.11. In watch and MQTT modes the agent
+continues checking TCP every five seconds. When both collectors confirm an
+empty server, it runs Samba once per minute (`--idle-samba-interval`).
+A socket appearing or disappearing, or failed TCP sampling, triggers Samba
+collection on that poll. Short connections between polls can be missed.
+
+## Publish to Home Assistant
+
+Use `--mqtt-broker` as a separate continuous mode. See the
+[Mosquitto setup and entity reference](docs/mqtt.md) for TLS, credentials,
+discovery, backup indicators and privacy settings. Local JSON modes work
+without a broker.
 
 ## Mark backup activity
 

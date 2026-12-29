@@ -544,6 +544,12 @@ Never replace a failed collection with a successful-looking empty snapshot.
 
 ## 10. Phase 4 — MQTT and Home Assistant
 
+Status — Adaptive polling, MQTT publishing and discovery payloads implemented.
+Local Mosquitto tests covered authentication, TLS trust, broker restart,
+retained discovery and offline reporting. Live Home Assistant discovery,
+target-server traffic measurements and recorder impact remain to be verified.
+See [MQTT setup](docs/mqtt.md).
+
 ### Objective
 
 Expose monitoring data through standard MQTT and Home Assistant MQTT Discovery.
