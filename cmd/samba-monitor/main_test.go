@@ -60,35 +60,35 @@ func TestWatchRecovery(t *testing.T) {
 	collect := func(port uint16) (traffic.Sample, error) {
 		calls++
 		switch calls {
-		case 1:
+		case 2:
 			if err := os.Remove(command); err != nil {
 				t.Fatal(err)
 			}
-		case 2:
+		case 3:
 			if err := os.WriteFile(command, script, 0700); err != nil {
 				t.Fatal(err)
 			}
-		case 3:
-			return traffic.Sample{}, errors.New("test unavailable")
 		case 4:
+			return traffic.Sample{}, errors.New("test unavailable")
+		case 6:
 			cancel()
 		}
 		return traffic.Sample{At: time.Now()}, nil
 	}
-	if err := runWatch(ctx, &buf, command, collect, monitor.New("test", "dev", time.Minute, time.Minute, 4096), time.Millisecond); err != nil {
+	if err := runWatch(ctx, &buf, command, collect, monitor.New("test", "dev", time.Minute, time.Minute, 4096), time.Millisecond, time.Minute, nil); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 4 {
+	if calls != 6 {
 		t.Fatal(calls)
 	}
 	dec := json.NewDecoder(&buf)
-	for i := 1; i <= 4; i++ {
+	for i := 1; i <= 5; i++ {
 		var result observation
 		if err := dec.Decode(&result); err != nil {
 			t.Fatal(err)
 		}
 		h := result.Monitor.Health
-		if h.Samba.Failed != (i == 2) || h.Traffic.Failed != (i == 3) || (result.Snapshot == nil) != (i == 2) || (result.Traffic == nil) != (i == 3) {
+		if h.Samba.Failed != (i == 2) || h.Traffic.Failed != (i == 4) || (result.Snapshot == nil) != (i == 2) || (result.Traffic == nil) != (i == 4) {
 			t.Fatalf("cycle %d: %+v", i, h)
 		}
 		if i == 2 && result.Monitor.Server.State != "unknown" {

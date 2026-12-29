@@ -115,3 +115,37 @@ func TestIncompleteAndAmbiguous(t *testing.T) {
 		t.Fatal(x)
 	}
 }
+
+func TestAdaptivePolling(t *testing.T) {
+	now := time.Now()
+	e := New("test", "dev", time.Minute, time.Minute, 1)
+	var idle IdlePoll
+	due := func(seconds int, connected, failed, want bool) {
+		t.Helper()
+		if got := idle.Due(now.Add(time.Duration(seconds)*time.Second), time.Minute, connected, failed); got != want {
+			t.Fatalf("at %d due=%t", seconds, got)
+		}
+	}
+	due(0, false, false, true)
+	empty := &samba.Snapshot{}
+	r := &traffic.Report{}
+	e.Observe(now, empty, r)
+	idle.Record(now, empty, false)
+	due(5, false, false, false)
+	x := e.ObserveIdle(now.Add(5*time.Second), empty, r)
+	if *x.Health.Samba.Age != 5 || *x.Health.Complete.Age != 5 || *x.Health.Traffic.Age != 0 || x.Server.State != "disconnected" {
+		t.Fatal(x)
+	}
+	due(60, false, false, true)
+	due(10, true, false, true)
+	idle.Record(now, empty, true)
+	due(15, false, false, true)
+	idle.Record(now, empty, false)
+	due(20, false, true, true)
+	idle.Record(now, nil, false)
+	due(25, false, false, true)
+	idle.Record(now, &samba.Snapshot{Sessions: map[string]samba.Session{"a": {}}}, false)
+	due(30, false, false, true)
+	idle.Record(now, &samba.Snapshot{Files: map[string]samba.File{"file": {}}}, false)
+	due(35, false, false, true)
+}

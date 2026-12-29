@@ -544,6 +544,23 @@ Never replace a failed collection with a successful-looking empty snapshot.
 
 ## 10. Phase 4 — MQTT and Home Assistant
 
+Status — Adaptive polling, MQTT publishing and discovery payloads implemented.
+Local Mosquitto tests covered authentication, TLS trust, broker restart,
+retained discovery and offline reporting.
+
+Live Home Assistant validation
+
+- [x] Discover all 24 entities.
+- [x] Mark entities unavailable on agent shutdown and restore them on restart.
+- [x] Update entities during an active file transfer.
+- [x] Reconnect after a broker restart without restarting the agent.
+- [ ] During a Veeam run, verify backup status transitions from active to
+  recent to none and confirm that previous backup timestamps and duration
+  appear after the backup window expires.
+
+Target-server MQTT traffic measurements and recorder impact remain pending.
+See [MQTT setup](docs/mqtt.md).
+
 ### Objective
 
 Expose monitoring data through standard MQTT and Home Assistant MQTT Discovery.

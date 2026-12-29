@@ -75,6 +75,10 @@ func (s *Status) update(now time.Time, ok bool) {
 	if ok {
 		s.Last = &now
 	}
+	s.refreshAge(now)
+}
+
+func (s *Status) refreshAge(now time.Time) {
 	if s.Last != nil {
 		age := now.Sub(*s.Last).Seconds()
 		s.Age = &age
@@ -129,9 +133,18 @@ func (e *Engine) classify(now time.Time, a, prev Activity, r *traffic.Rates, sam
 // Observe accepts nil for an unavailable collector. Only history survives a
 // failure. Old counts and rates are never presented as current measurements.
 func (e *Engine) Observe(now time.Time, s *samba.Snapshot, r *traffic.Report) Snapshot {
-	e.health.Samba.update(now, s != nil)
+	return e.observe(now, s, r, false)
+}
+
+func (e *Engine) observe(now time.Time, s *samba.Snapshot, r *traffic.Report, cached bool) Snapshot {
 	e.health.Traffic.update(now, r != nil)
-	e.health.Complete.update(now, s != nil && r != nil && r.Total.Unknown == 0 && len(r.Incomplete) == 0)
+	if cached {
+		e.health.Samba.refreshAge(now)
+		e.health.Complete.refreshAge(now)
+	} else {
+		e.health.Samba.update(now, s != nil)
+		e.health.Complete.update(now, s != nil && r != nil && r.Total.Unknown == 0 && len(r.Incomplete) == 0)
+	}
 	out := Snapshot{ServerID: e.id, At: now}
 	var total *traffic.Rates
 	if r != nil {
