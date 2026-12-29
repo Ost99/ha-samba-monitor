@@ -1,6 +1,6 @@
 module github.com/Ost99/ha-samba-monitor
 
-go 1.24.0
+go 1.26.0
 
 toolchain go1.26.12
 
@@ -11,6 +11,6 @@ require (
 
 require (
 	github.com/gorilla/websocket v1.5.3 // indirect
-	golang.org/x/net v0.44.0 // indirect
-	golang.org/x/sync v0.17.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
 )
