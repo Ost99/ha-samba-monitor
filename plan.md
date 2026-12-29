@@ -548,6 +548,38 @@ Never replace a failed collection with a successful-looking empty snapshot.
 
 Expose monitoring data through standard MQTT and Home Assistant MQTT Discovery.
 
+### Adaptive polling and change-based publishing
+
+Phase 4 will separate collection from publication. Keep cycles sequential and
+use monotonic elapsed time for scheduling. Make these defaults configurable.
+
+| Operation | Default timing |
+|---|---|
+| TCP socket collection | Every 5 seconds, including when idle |
+| Samba collection with SMB connections | Every 5 seconds |
+| Samba collection with no SMB connections | Every 60 seconds |
+| Activity, backup, availability and health changes | Publish immediately upon detection |
+| Bandwidth during transfers | Every 5 seconds, including a final update when traffic stops |
+| Unchanged summary and health heartbeat | Every 60 seconds |
+| Session and file details | On change and when restoring fresh state after reconnect |
+
+Collect Samba at startup and in the same cycle as a connection appears or the
+last socket disappears. Enter slow polling only when both collectors confirm
+no connections and Samba reports no open handles. If TCP monitoring is
+disabled, fails or returns an incomplete socket list, use normal Samba polling.
+Retry failed Samba collections at the normal interval.
+
+Keep evaluating activity windows every cycle. Preserve the actual time of the
+last successful Samba collection when skipping a poll. A heartbeat must not
+refresh stale observations. Publish timestamps so elapsed durations can be
+calculated locally without rewriting detailed attributes every five seconds.
+Allow for the heartbeat interval and scheduling delays in entity expiration.
+
+Connections that open and close between TCP samples can be missed, including
+short scanner uploads. The longer idle interval targets about 92% fewer
+Samba invocations during sustained inactivity. Measure total agent CPU and
+MQTT traffic separately.
+
 ### MQTT requirements
 
 - Configurable broker address.
@@ -641,6 +673,10 @@ Document the impact of recording detailed file and session attributes in the Hom
 - Multiple agents do not overwrite each other's entities.
 - Agent disconnection makes affected entities unavailable.
 - MQTT reconnection restores publishing.
+- Tests with a controlled clock verify idle polling, immediate collection on
+  connection changes, collector failure fallback and independent window expiry.
+- Verify that unchanged idle state produces only the periodic heartbeat and
+  summary, while detected changes publish without waiting for the heartbeat.
 - No MQTT message can trigger a server management action.
 
 ## 11. Phase 5 — Home Assistant dashboard card
@@ -725,6 +761,7 @@ name = "Edda"
 
 [monitor]
 interval = "5s"
+idle_samba_interval = "60s"
 command_timeout = "4s"
 recent_activity_window = "5m"
 backup_recent_activity_window = "30m"
@@ -739,6 +776,7 @@ enabled = true
 ports = [445]
 
 [mqtt]
+heartbeat_interval = "60s"
 broker = "tcp://mqtt.example.net:1883"
 username = "samba-monitor"
 password_file = "/etc/samba-monitor/mqtt-password"
