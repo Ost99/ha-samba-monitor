@@ -120,3 +120,42 @@ func TestScannerDoesNotRefreshBackup(t *testing.T) {
 		}
 	}
 }
+
+func TestBackupHistory(t *testing.T) {
+	start := time.Now()
+	e := New("test", "dev", time.Minute, time.Minute, 4096, "backup")
+	s := &samba.Snapshot{
+		Sessions: map[string]samba.Session{"1": {Created: samba.Timestamp{Time: start}}},
+		Shares:   map[string]samba.Share{"b": {Name: "backup", Session: "1"}},
+	}
+	files := map[string]samba.File{"f": {Opens: map[string]samba.Handle{"h": {Sessions: []string{"1"}, Shares: []string{"b"}}}}}
+	poll := func(seconds int) Snapshot { return e.Observe(start.Add(time.Duration(seconds)*time.Second), s, nil) }
+	s.Files = files
+	poll(0)
+	poll(10)
+	s.Files = nil
+	if b := poll(69).Server.Backup; b.State != "recent" || b.Previous != nil {
+		t.Fatal(b)
+	}
+	expired := poll(70)
+	for _, b := range []*Backup{expired.Server.Backup, expired.Sessions["1"].Backup} {
+		h := b.Previous
+		if b.State != "none" || b.FirstSeen != nil || b.LastSeen != nil || h == nil || !h.FirstSeen.Equal(start) || !h.LastSeen.Equal(start.Add(10*time.Second)) || h.DurationSeconds != 10 || h.AgeSeconds != 60 {
+			t.Fatalf("expired: %+v", b)
+		}
+	}
+	s.Sessions = nil
+	if b := poll(80).Server.Backup; b.Previous.AgeSeconds != 70 || expired.Server.Backup.Previous.AgeSeconds != 60 {
+		t.Fatal("history lost or earlier snapshot changed")
+	}
+	s.Sessions = map[string]samba.Session{"1": {Created: samba.Timestamp{Time: start.Add(90 * time.Second)}}}
+	s.Files = files
+	next := poll(90)
+	if b := next.Server.Backup; b.State != "active" || !b.FirstSeen.Equal(start.Add(90*time.Second)) || b.Previous.AgeSeconds != 80 || next.Sessions["1"].Backup.Previous != nil {
+		t.Fatal(b)
+	}
+	s.Files = nil
+	if b := poll(150).Server.Backup; b.Previous.DurationSeconds != 0 || !b.Previous.FirstSeen.Equal(start.Add(90*time.Second)) {
+		t.Fatal(b)
+	}
+}

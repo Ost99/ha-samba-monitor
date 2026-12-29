@@ -93,3 +93,21 @@ In watch mode, `first_seen` and `last_seen` bound the observed activity.
 Short gaps within the window can group separate jobs. A directory handle
 can keep the marker active. Samba alone cannot confirm Veeam start times,
 completion or success. A share connection alone does not trigger the marker.
+
+### Previous backup activity
+
+After the backup window expires, watch mode keeps the last observed period
+in `.monitor.server.backup.previous`. The same field appears per session.
+It is null until the first period expires. View it alongside current status
+with the existing watch command and this filter.
+
+```sh
+jq --unbuffered '.monitor.server.backup | {state, first_seen, last_seen, previous}'
+```
+
+Within `previous`, `first_seen` and `last_seen` are the first and last matching
+polls. `duration_seconds` excludes the trailing recent window and is zero for
+a single matching poll. `age_seconds` measures time since the last match
+and updates each poll. The previous period remains visible during a new one
+until that period expires. Server history survives client disconnects.
+Session history ends on disconnect. Restarting the agent clears both.
