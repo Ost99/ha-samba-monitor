@@ -3,6 +3,7 @@ package monitor
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/Ost99/ha-samba-monitor/internal/samba"
@@ -10,6 +11,7 @@ import (
 )
 
 type Activity struct {
+	Backup          *Backup    `json:"backup,omitempty"`
 	State           string     `json:"state"`
 	Connected       bool       `json:"connected"`
 	Handles         int        `json:"open_handles"`
@@ -48,17 +50,18 @@ type Snapshot struct {
 }
 
 type Engine struct {
-	id        string
-	window    time.Duration
-	threshold float64
-	health    Health
-	server    Activity
-	sessions  map[string]Activity
-	created   map[string]time.Time
+	backupShares []string
+	id           string
+	window       time.Duration
+	threshold    float64
+	health       Health
+	server       Activity
+	sessions     map[string]Activity
+	created      map[string]time.Time
 }
 
-func New(id, version string, window time.Duration, threshold uint64) *Engine {
-	return &Engine{id: id, window: window, threshold: float64(threshold), health: Health{AgentVersion: version}}
+func New(id, version string, window time.Duration, threshold uint64, backupShares ...string) *Engine {
+	return &Engine{backupShares: backupShares, id: id, window: window, threshold: float64(threshold), health: Health{AgentVersion: version}}
 }
 
 func (s *Status) update(now time.Time, ok bool) {
@@ -73,6 +76,7 @@ func (s *Status) update(now time.Time, ok bool) {
 }
 
 func (e *Engine) classify(now time.Time, a, prev Activity, r *traffic.Rates, sambaOK, incomplete bool) Activity {
+	a.Backup = e.backupStatus(now, a.Backup, prev.Backup, sambaOK)
 	a.LastTraffic = prev.LastTraffic
 	a.LastSignificant = prev.LastSignificant
 	a.LastOpen = prev.LastOpen
@@ -125,7 +129,7 @@ func (e *Engine) Observe(now time.Time, s *samba.Snapshot, r *traffic.Report) Sn
 	if s != nil {
 		e.health.SambaVersion = s.Version
 		out.Sessions = make(map[string]Activity, len(s.Sessions))
-		out.countHandles(now, s)
+		e.countHandles(&out, now, s)
 		created := make(map[string]time.Time, len(s.Sessions))
 		for id, session := range s.Sessions {
 			created[id] = session.Created.Time
@@ -151,21 +155,39 @@ func (e *Engine) Observe(now time.Time, s *samba.Snapshot, r *traffic.Report) Sn
 	return out
 }
 
-func (out *Snapshot) countHandles(now time.Time, s *samba.Snapshot) {
+func (e *Engine) countHandles(out *Snapshot, now time.Time, s *samba.Snapshot) {
 	out.HandleSeconds = make(map[string]map[string]float64, len(s.Files))
 	out.Server.Connected = len(s.Sessions) > 0
+	backupSessions := make(map[string]bool)
+	backupIDs := make(map[string]bool)
+	for id, share := range s.Shares {
+		for _, name := range e.backupShares {
+			if strings.EqualFold(share.Name, name) {
+				backupSessions[share.Session] = true
+				backupIDs[id] = true
+				break
+			}
+		}
+	}
 	for path, f := range s.Files {
 		durations := make(map[string]float64, len(f.Opens))
 		out.HandleSeconds[path] = durations
 		for id, h := range f.Opens {
 			durations[id] = max(0, now.Sub(h.Opened.Time).Seconds())
 			write := h.Mode == "write_only" || h.Mode == "read_write"
+			matched, possible := backupMatch(h, backupIDs)
+			if matched || possible {
+				out.Server.addBackup(write, possible)
+			}
 			out.Server.Handles++
 			if write {
 				out.Server.WriteHandles++
 			}
 			for _, sid := range h.Sessions {
 				a := out.Sessions[sid]
+				if matched || (possible && backupSessions[sid]) {
+					a.addBackup(write, possible)
+				}
 				if len(h.Sessions) == 1 {
 					a.Handles++
 					if write {

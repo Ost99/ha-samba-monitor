@@ -501,7 +501,7 @@ Veeam must not require a dedicated integration.
 
 The general monitoring functionality must detect open files regardless of filename or extension.
 
-Optionally identify configured backup shares and highlight them in the dashboard.
+The Phase 3 agent accepts repeatable `--backup-share` flags and reports backup activity separately in server and session status. Highlight this marker in the Phase 5 dashboard. Live validation with Veeam is pending.
 
 Veeam files may include:
 

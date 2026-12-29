@@ -61,3 +61,29 @@ A failed Samba collection omits the raw Samba fields and sets
 
 The collector targets Samba 4.22.11. MQTT and Home Assistant support are
 still planned.
+
+## Mark backup activity
+
+Set `--backup-share` to the SMB share name, without a server or path.
+Repeat it for additional dedicated shares. Matching ignores case.
+
+```sh
+./samba-monitor --watch --backup-share veeam-backup |
+  jq --unbuffered '.monitor.server | {state, backup}'
+```
+
+The optional `backup` object appears in server and session status in both
+modes. Its state is independent of bandwidth.
+
+| State | Observation |
+|---|---|
+| active | At least one handle matches the backup share, including read-only handles. |
+| possible | The available share or session matches are ambiguous. |
+| recent | Matching handles disappeared within the recent window (default 30 minutes). |
+| none | No current or recent match was observed. |
+| unknown | Samba collection failed during watch mode. |
+
+In watch mode, `first_seen` and `last_seen` bound the observed activity.
+Short gaps within the window can group separate jobs. A directory handle
+can keep the marker active. Samba alone cannot confirm Veeam start times,
+completion or success. A share connection alone does not trigger the marker.

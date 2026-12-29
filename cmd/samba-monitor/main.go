@@ -34,6 +34,15 @@ func main() {
 	interval := flag.Duration("interval", 5*time.Second, "watch polling interval")
 	window := flag.Duration("recent-window", 30*time.Minute, "recent activity window")
 	threshold := flag.Uint64("threshold", 4096, "significant combined TCP bytes per second")
+	var backupShares []string
+	flag.Func("backup-share", "SMB share name to mark as backup activity (repeatable)", func(name string) error {
+		name = strings.TrimSpace(name)
+		if name == "" || strings.ContainsAny(name, "/\\") {
+			return errors.New("expected a share name without a path")
+		}
+		backupShares = append(backupShares, name)
+		return nil
+	})
 	flag.Parse()
 	if *showVersion && !*once && !*watch && flag.NArg() == 0 {
 		fmt.Println("samba-monitor", version)
@@ -43,7 +52,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	engine := monitor.New(*server, version, *window, *threshold)
+	engine := monitor.New(*server, version, *window, *threshold, backupShares...)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var err error
