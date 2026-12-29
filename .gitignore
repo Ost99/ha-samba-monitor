@@ -1,0 +1,9 @@
+/samba-monitor
+/bin/
+.env
+.env.*
+!.env.example
+/config.toml
+*.log
+*.test
+coverage.out

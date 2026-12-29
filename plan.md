@@ -140,6 +140,8 @@ Adjust the structure when justified, but avoid unnecessary abstraction and prema
 
 ## 6. Phase 0 — Repository initialization
 
+Status — Implemented. See README.md for local checks.
+
 ### Tasks
 
 - Initialize the Go module.
