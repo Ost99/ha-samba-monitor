@@ -140,6 +140,8 @@ Adjust the structure when justified, but avoid unnecessary abstraction and prema
 
 ## 6. Phase 0 — Repository initialization
 
+Status — Implemented. See README.md for local checks.
+
 ### Tasks
 
 - Initialize the Go module.
@@ -161,6 +163,8 @@ Adjust the structure when justified, but avoid unnecessary abstraction and prema
 - No unnecessary dependencies are introduced.
 
 ## 7. Phase 1 — Samba collector
+
+Status — Implemented against synthetic fixtures. Live Samba validation remains pending.
 
 ### Objective
 
