@@ -7,3 +7,6 @@
 *.log
 *.test
 coverage.out
+/card/node_modules/
+/card/dist/
+/card/test-results/

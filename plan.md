@@ -698,6 +698,11 @@ Document the impact of recording detailed file and session attributes in the Hom
 
 ## 11. Phase 5 — Home Assistant dashboard card
 
+Status — Implemented for manual installation. Chromium tests cover synthetic
+Home Assistant states and optional mini-graph-card history. Live dashboard
+validation and a later HACS distribution decision remain pending. See the
+[card guide](docs/card.md).
+
 ### Objective
 
 Provide a compact dashboard optimized for manual maintenance decisions.

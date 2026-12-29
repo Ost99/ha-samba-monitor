@@ -121,3 +121,9 @@ a single matching poll. `age_seconds` measures time since the last match
 and updates each poll. The previous period remains visible during a new one
 until that period expires. Server history survives client disconnects.
 Session history ends on disconnect. Restarting the agent clears both.
+
+## Optional dashboard card
+
+The [dashboard card guide](docs/card.md) covers building and installing the
+single JavaScript module, mapping MQTT entities and enabling optional
+mini-graph-card bandwidth history.
