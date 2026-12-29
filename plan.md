@@ -166,6 +166,13 @@ Status — Implemented. See README.md for local checks.
 
 Status — Implemented against synthetic fixtures. Live Samba validation remains pending.
 
+Outstanding Phase 1 checks on the target server with Samba 4.22.11
+- Run `samba-monitor --once` with no clients, an idle client and an active backup.
+- Compare sessions, channel endpoints, shares, individual handles, access modes
+  and timestamps locally against `smbstatus --json`. Check that a quiet backup
+  still shows open handles and ambiguous matches remain explicit.
+- Record pass/fail observations only. Keep real command output private.
+
 ### Objective
 
 Collect and normalize Samba sessions, shares and open file handles.
@@ -307,6 +314,10 @@ Parse only required timestamps. Unknown or irrelevant fields must not cause coll
 
 ## 8. Phase 2 — TCP traffic collector
 
+Status — Implemented for established connections on local TCP port 445.
+IPv4 and IPv6 loopback tests verified byte deltas. Target-host verification
+during a sustained SMB transfer and live session attribution remain pending.
+
 ### Objective
 
 Collect SMB traffic statistics without modifying Samba, firewall rules or network configuration.
@@ -327,7 +338,10 @@ bytes_acked
 bytes_received
 ```
 
-Document which counters are available on the target kernel.
+Target verification with Linux 6.19.6+deb13-amd64 and iproute2 6.15.0
+confirmed all three counters plus bytes_retrans and unacked segments.
+One ten-second observation showed no byte progression despite outstanding
+data. Zero throughput alone cannot establish inactivity.
 
 ### Production implementation
 
@@ -931,7 +945,7 @@ The custom dashboard card, Debian packaging and HACS distribution are not prereq
 
 Resolve these during the relevant development phase:
 
-- Exact Go netlink library and TCP_INFO implementation.
+- Netlink implementation resolved in Phase 2. See docs/architecture.md.
 - Minimum required Linux privileges.
 - MQTT client library selection.
 - Configuration parser dependency.
