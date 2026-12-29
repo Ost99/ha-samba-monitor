@@ -17,16 +17,43 @@ RestartSec=10
 TimeoutStopSec=30
 NoNewPrivileges=yes
 CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryDenyWriteExecute=yes
+TasksMax=128
+# smbstatus memory grows quadratically with open handles (about 0.7 GB at 3600).
+# Past the limit only smbstatus is killed and the monitor reports samba_error.
+MemoryMax=1G
+MemorySwapMax=0
+OOMPolicy=continue
+
+# Hide the host's sockets in /run. smbstatus writes to Samba's lock and message
+# directories, and opens registry.tdb for writing if smb.conf uses the registry.
+# The read-only binds support DNS on common resolver setups.
+ProtectSystem=strict
+TemporaryFileSystem=/run:ro
+BindPaths=-/run/samba
+BindReadOnlyPaths=-/run/systemd/resolve -/run/NetworkManager -/run/resolvconf
+ReadWritePaths=-/var/lib/samba/registry.tdb
+InaccessiblePaths=-/var/lib/samba/private
+InaccessiblePaths=-/srv -/media -/mnt
+InaccessiblePaths=-/etc/shadow -/etc/shadow- -/etc/gshadow -/etc/gshadow- -/etc/ssh
 PrivateTmp=yes
 PrivateDevices=yes
-ProtectSystem=full
 ProtectHome=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
 RestrictSUIDSGID=yes
-InaccessiblePaths=-/srv -/media -/mnt
+LockPersonality=yes
 UMask=0077
 
 [Install]
