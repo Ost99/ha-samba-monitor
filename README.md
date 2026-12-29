@@ -13,7 +13,8 @@ that a reboot is safe.
 
 ## Development
 
-Use Go 1.24 or newer. Build with `go build ./cmd/samba-monitor` and run
+Use Go 1.24 or newer. By default Go downloads the patched toolchain pinned in
+`go.mod` when needed. Build with `go build ./cmd/samba-monitor` and run
 `./samba-monitor --version`. Set a build version with `-ldflags="-X main.version=1.0.0"`.
 
 Format with `gofmt -w .`. Before pushing, check that `gofmt -l .` prints nothing and run
