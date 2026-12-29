@@ -38,5 +38,76 @@ To verify kernel counters on Linux, run
 `TEST_SOCK_DIAG=1 go test -count=1 ./internal/traffic` with IPv4 and IPv6
 loopback available. This test creates temporary local TCP connections.
 
-The collector targets Samba 4.22.11. Continuous monitoring, MQTT and Home
-Assistant support are still planned.
+## Watch activity
+
+Run `./samba-monitor --watch` to emit one JSON object per line until Ctrl+C.
+The server ID defaults to the hostname. Use a distinct ID on each server.
+This example shows the default timing and threshold settings.
+
+```sh
+./samba-monitor --watch --server-id example --interval 5s --recent-window 5m --threshold 4096
+```
+
+Both modes add a `monitor` object. Check `monitor.health` before interpreting
+counts. `monitor.server` and `monitor.sessions` show activity, open handles
+and write-capable handles. The threshold is the combined incoming and
+acknowledged outgoing rate in bytes per second. Raw rates remain in `traffic`.
+
+Watch mode establishes a baseline on its first poll. Open files are visible
+immediately. History lives in memory and starts fresh on each invocation.
+Watch mode reports collector failures on stderr and retries on the next poll.
+A failed Samba collection omits the raw Samba fields and sets
+`monitor.sessions` to null. A failed TCP collection sets `traffic` to null.
+
+The collector targets Samba 4.22.11. MQTT and Home Assistant support are
+still planned.
+
+## Mark backup activity
+
+Set `--backup-share` to the SMB share name, without a server or path.
+Repeat it for additional dedicated shares. Matching ignores case.
+
+```sh
+./samba-monitor --watch --backup-share veeam-backup --backup-recent-window 30m |
+  jq --unbuffered '.monitor.server | {state, backup}'
+```
+
+Ordinary handles and significant TCP traffic use `--recent-window` (default
+5 minutes). Only handles matched to configured backup shares refresh
+`--backup-recent-window` (default 30 minutes). Both durations must be positive.
+A connected session stays recently active while either of its windows is open,
+provided its measurements are complete and there is no current activity.
+
+The optional `backup` object appears in server and session status in both
+modes. Its state is independent of bandwidth.
+
+| State | Observation |
+|---|---|
+| active | At least one handle matches the backup share, including read-only handles. |
+| possible | The available share or session matches are ambiguous. |
+| recent | Matching handles disappeared within the backup window (default 30 minutes). |
+| none | No current or recent match was observed. |
+| unknown | Samba collection failed during watch mode. |
+
+In watch mode, `first_seen` and `last_seen` bound the observed activity.
+Short gaps within the window can group separate jobs. A directory handle
+can keep the marker active. Samba alone cannot confirm Veeam start times,
+completion or success. A share connection alone does not trigger the marker.
+
+### Previous backup activity
+
+After the backup window expires, watch mode keeps the last observed period
+in `.monitor.server.backup.previous`. The same field appears per session.
+It is null until the first period expires. View it alongside current status
+with the existing watch command and this filter.
+
+```sh
+jq --unbuffered '.monitor.server.backup | {state, first_seen, last_seen, previous}'
+```
+
+Within `previous`, `first_seen` and `last_seen` are the first and last matching
+polls. `duration_seconds` excludes the trailing recent window and is zero for
+a single matching poll. `age_seconds` measures time since the last match
+and updates each poll. The previous period remains visible during a new one
+until that period expires. Server history survives client disconnects.
+Session history ends on disconnect. Restarting the agent clears both.

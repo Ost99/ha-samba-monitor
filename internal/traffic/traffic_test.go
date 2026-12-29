@@ -91,3 +91,18 @@ func TestAcknowledgedRate(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestPartialChannels(t *testing.T) {
+	a := socket(1, 1, 100)
+	b := socket(1, 1, 100)
+	now := time.Now()
+	channels := map[string]samba.Channel{
+		"a": {Local: a.Local.String(), Remote: a.Remote.String()},
+		"b": {Local: a.Local.String(), Remote: "192.0.2.2:2"},
+	}
+	sessions := map[string]samba.Session{"1": {Channels: channels}}
+	report := Compare(Sample{now, []Socket{a}}, Sample{now.Add(time.Second), []Socket{b}}, sessions)
+	if !report.Incomplete["1"] {
+		t.Fatal("missing second channel treated as measured")
+	}
+}

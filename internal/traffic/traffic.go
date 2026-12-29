@@ -46,13 +46,14 @@ type Observation struct {
 }
 
 type Report struct {
-	At        time.Time         `json:"sampled_at"`
-	Total     Rates             `json:"total"`
-	Shared    Rates             `json:"shared"`
-	Unmatched Rates             `json:"unmatched"`
-	Sessions  map[string]*Rates `json:"sessions"`
-	Users     map[string]*Rates `json:"users"`
-	Sockets   []Observation     `json:"sockets"`
+	Incomplete map[string]bool   `json:"incomplete_sessions,omitempty"`
+	At         time.Time         `json:"sampled_at"`
+	Total      Rates             `json:"total"`
+	Shared     Rates             `json:"shared"`
+	Unmatched  Rates             `json:"unmatched"`
+	Sessions   map[string]*Rates `json:"sessions"`
+	Users      map[string]*Rates `json:"users"`
+	Sockets    []Observation     `json:"sockets"`
 }
 
 type endpoints struct{ local, remote netip.AddrPort }
@@ -119,6 +120,7 @@ func Compare(before, after Sample, sessions map[string]samba.Session) Report {
 	}
 	seconds := after.At.Sub(before.At).Seconds()
 	owners := channels(sessions)
+	matched := make(map[endpoints]bool)
 	seen := make(map[identity]bool)
 	for _, s := range after.Sockets {
 		key := s.key()
@@ -137,9 +139,22 @@ func Compare(before, after Sample, sessions map[string]samba.Session) Report {
 		case obs.Shared:
 			r.Shared.add(rates)
 		default:
+			matched[key.endpoints] = true
 			attribute(r.Sessions, id, rates)
 			if user := sessions[id].Username; user != "" {
 				attribute(r.Users, user, rates)
+			}
+		}
+	}
+	r.Incomplete = make(map[string]bool)
+	for id, session := range sessions {
+		if len(session.Channels) == 0 {
+			r.Incomplete[id] = true
+		}
+		for _, ch := range session.Channels {
+			if !matched[endpoints{endpoint(ch.Local), endpoint(ch.Remote)}] {
+				r.Incomplete[id] = true
+				break
 			}
 		}
 	}

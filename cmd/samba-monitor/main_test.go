@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Ost99/ha-samba-monitor/internal/monitor"
 	"github.com/Ost99/ha-samba-monitor/internal/traffic"
 )
 
@@ -31,7 +33,7 @@ func TestOnce(t *testing.T) {
 			return traffic.Sample{At: time.Now().Add(time.Duration(calls-2) * time.Second)}, nil
 		}
 		var buf bytes.Buffer
-		err := runOnce(&buf, command, collect)
+		err := runOnce(context.Background(), &buf, command, collect, monitor.New("test", "dev", time.Minute, time.Minute, 4096))
 		if failAt == 0 && err != nil || failAt != 0 && !errors.Is(err, denied) {
 			t.Fatalf("failure at %d: %v", failAt, err)
 		}
@@ -41,6 +43,59 @@ func TestOnce(t *testing.T) {
 		}
 		if result.Snapshot == nil || len(result.Sessions) != 2 || (result.Traffic == nil) != (failAt != 0) {
 			t.Fatalf("unexpected snapshot for failure at %d", failAt)
+		}
+	}
+}
+
+func TestWatchRecovery(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	command := filepath.Join(t.TempDir(), "smbstatus")
+	script := []byte("#!/bin/sh\ncat ../../testdata/samba/active.json\n")
+	if err := os.WriteFile(command, script, 0700); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	calls := 0
+	collect := func(port uint16) (traffic.Sample, error) {
+		calls++
+		switch calls {
+		case 1:
+			if err := os.Remove(command); err != nil {
+				t.Fatal(err)
+			}
+		case 2:
+			if err := os.WriteFile(command, script, 0700); err != nil {
+				t.Fatal(err)
+			}
+		case 3:
+			return traffic.Sample{}, errors.New("test unavailable")
+		case 4:
+			cancel()
+		}
+		return traffic.Sample{At: time.Now()}, nil
+	}
+	if err := runWatch(ctx, &buf, command, collect, monitor.New("test", "dev", time.Minute, time.Minute, 4096), time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 4 {
+		t.Fatal(calls)
+	}
+	dec := json.NewDecoder(&buf)
+	for i := 1; i <= 4; i++ {
+		var result observation
+		if err := dec.Decode(&result); err != nil {
+			t.Fatal(err)
+		}
+		h := result.Monitor.Health
+		if h.Samba.Failed != (i == 2) || h.Traffic.Failed != (i == 3) || (result.Snapshot == nil) != (i == 2) || (result.Traffic == nil) != (i == 3) {
+			t.Fatalf("cycle %d: %+v", i, h)
+		}
+		if i == 2 && result.Monitor.Server.State != "unknown" {
+			t.Fatal("failed Samba collection presented as available")
+		}
+		if i != 2 && result.Monitor.Server.WriteHandles != 1 {
+			t.Fatal("missing write handle")
 		}
 	}
 }

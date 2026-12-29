@@ -56,3 +56,40 @@ sessions or users. Unmatched traffic is separate. Session and username totals
 include only uniquely matched sockets. Samba and TCP samples are asynchronous,
 so attribution is approximate during session changes. No per-share or file
 payload rate is inferred.
+
+## Monitoring engine
+
+Each process tracks one server. Watch mode polls immediately, then runs
+one synchronous cycle per interval. An overrun skips missed work and waits
+one interval before retrying. A TCP failure discards the rate baseline.
+A successful Samba observation drops sessions no longer present. A reused
+session ID with a different creation time starts with fresh history.
+
+The monitor evaluates activity in this order.
+
+1. A failed Samba collection makes the server state unknown. Session data
+   is unavailable. Ignore connection flags and handle counts for that poll.
+2. Combined measured throughput at or above the threshold means transferring.
+3. Any definite handle means files_open, including read-only handles when
+   there is no traffic. Count each handle once at server level. A handle with
+   several candidate sessions increments possible_handles for each candidate.
+4. Incomplete measurements or ambiguous handles prevent an idle conclusion.
+   Missing and shared channels leave individual rates incomplete. Server
+   totals still include shared traffic once.
+5. A server without sessions is disconnected. Connected sessions are
+   recently_active while either activity window applies. Ordinary handles and
+   significant TCP traffic use the general window (5 minutes). Confirmed backup
+   handles use the backup window (30 minutes). Each timer runs from its last
+   observation. Ambiguous handles never extend the backup window. Otherwise
+   the session is idle.
+
+last_traffic records even small positive rates. recent_traffic uses significant
+traffic only. last_open_handle records when the handle was last seen.
+handle_seconds uses the same file and handle keys as open_files and opens.
+Session and handle durations use Samba creation and opening times.
+
+Health timestamps refer to observation cycles. Age is in seconds since
+the last success at the time of the current cycle, or null before success.
+A complete observation requires both collectors, measured socket deltas and
+channel coverage. A successful baseline dump can therefore have a complete
+status of failed while the traffic collector itself has succeeded.
