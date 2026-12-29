@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+[ -z "${DPKG_ROOT:-}" ] || exit 0
+if [ "$1" = configure ]; then
+    deb-systemd-helper update-state samba-monitor.service
+fi
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ -n "$2" ] && systemctl is-active --quiet samba-monitor.service; then
+        deb-systemd-invoke restart samba-monitor.service
+    fi
+fi

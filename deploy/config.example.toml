@@ -1,0 +1,29 @@
+# Edit this file, run sudo samba-monitor --check-config, then enable the service.
+[server]
+# id = "storage"   # Defaults to the hostname. Keep it stable across upgrades.
+
+[monitor]
+interval = "5s"
+idle_samba_interval = "60s"
+recent_activity_window = "5m"
+backup_recent_activity_window = "30m"
+traffic_threshold_bytes_per_second = 4096
+
+[samba]
+# Use SMB share names, e.g. ["archive"]. An empty list disables backup detection.
+backup_shares = []
+
+[mqtt]
+# Required. Use ssl://broker.example.net:8883 or tcp://broker.example.net:1883.
+# Plain TCP sends credentials and observations without encryption.
+broker = ""
+# Set both username and password_file for authentication.
+# username = "monitor"
+# password_file = "/etc/samba-monitor/mqtt-password"
+# ca_file = "/etc/samba-monitor/broker-ca.pem"
+topic_prefix = "samba-monitor"
+discovery_prefix = "homeassistant"
+heartbeat_interval = "60s"
+details_limit = 65536
+filenames = false
+identities = false
