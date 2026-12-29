@@ -52,9 +52,23 @@ sudo journalctl -u samba-monitor.service -n 30
 
 Confirm [MQTT discovery](mqtt.md) and collector health in Home Assistant.
 The offline check reads credentials but cannot verify broker access or Samba.
-Samba 4.22 requires root for smbstatus. The unit drops Linux capabilities,
-blocks privilege escalation and hides home directories, /srv, /mnt and /media.
-Keep secrets and custom CA files under /etc/samba-monitor.
+Samba 4.22 requires root for smbstatus. The unit drops Linux capabilities and
+sees a read-only filesystem, except for /run/samba, a private /tmp and the
+Samba registry. It hides home directories, /srv, /mnt, /media, password
+databases and other services' sockets in /run. Keep secrets and custom CA files
+under /etc/samba-monitor.
+
+The service may use 1 GB of memory. smbstatus can exceed that with several
+thousand open handles. It is then stopped, health shows `samba_error` and
+collection resumes when the count drops. To raise the limit, or if Samba uses a
+custom `lock directory`, run `sudo systemctl edit samba-monitor` and add the
+relevant lines.
+
+```ini
+[Service]
+MemoryMax=2G
+BindPaths=/run/custom-samba
+```
 
 ## Updates and removal
 
