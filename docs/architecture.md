@@ -25,3 +25,34 @@ the file's service path separately. Channel addresses remain as reported by
 Samba until traffic correlation is implemented.
 
 Synthetic fixtures follow the upstream [Samba JSON writer](https://github.com/samba-team/samba/blob/samba-4.22.11/source3/utils/status_json.c).
+
+## TCP observations
+
+On Linux, request established TCP sockets via NETLINK_SOCK_DIAG with
+INET_DIAG_INFO. Filter by local port in the kernel and verify the response.
+Both address families share a three-second deadline. A truncated, interrupted
+or failed dump invalidates the sample.
+
+We evaluated vishvananda/netlink's SocketDiagTCPInfo and mdlayher/netlink.
+The former requests all TCP states and hides the original TCP_INFO length
+behind a decoded structure. The latter handles netlink transport but still
+requires the diagnostic schema. Using Go's syscall netlink parser keeps the
+port filter, deadline and counter availability explicit without dependencies.
+The trade-off is maintaining Linux UAPI offsets. Loopback tests check them
+against actual transfers.
+
+Match successive observations by both endpoints and the kernel socket cookie.
+Divide received and acknowledged byte differences by monotonic elapsed time.
+Raw sent and retransmitted bytes are cumulative. Unacknowledged segments
+are a point-in-time count. Missing fields are null. Rates are measured sums
+only. New sockets, unavailable identities or counters, resets and invalid
+intervals increment unmeasured_sockets. Closed sockets drop out, so transfers
+entirely between polls and final bytes before close can be missed.
+
+Match each unique socket to Samba channels by both addresses and ports.
+Multiple channels can contribute to one session. A shared socket contributes
+once to the server total and the shared subtotal, and never to individual
+sessions or users. Unmatched traffic is separate. Session and username totals
+include only uniquely matched sockets. Samba and TCP samples are asynchronous,
+so attribution is approximate during session changes. No per-share or file
+payload rate is inferred.

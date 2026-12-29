@@ -26,7 +26,17 @@ See [architecture](docs/architecture.md) and the [development plan](plan.md).
 Run `./samba-monitor --once` on a Linux host where your account can run
 `/usr/bin/smbstatus --json`. This prints one JSON observation containing
 usernames, client addresses, share names and file paths. Keep the output private.
-A command failure, timeout or invalid response exits nonzero without a snapshot.
+An smbstatus failure, timeout or invalid response exits nonzero without a snapshot.
 
-The initial collector targets Samba 4.22.11. Traffic, continuous monitoring,
-MQTT and Home Assistant support are still planned.
+The agent samples established TCP connections on local port 445 twice, at least
+one second apart. `traffic.total` reports received and acknowledged bytes per
+second. Check `unmeasured_sockets` before interpreting zero rates. If socket
+diagnostics fail, the Samba snapshot has `"traffic": null` and the command
+reports the error on stderr and exits nonzero.
+
+To verify kernel counters on Linux, run
+`TEST_SOCK_DIAG=1 go test -count=1 ./internal/traffic` with IPv4 and IPv6
+loopback available. This test creates temporary local TCP connections.
+
+The collector targets Samba 4.22.11. Continuous monitoring, MQTT and Home
+Assistant support are still planned.
