@@ -57,7 +57,7 @@ func (e *Engine) backupStatus(now time.Time, b, prev *Backup, available bool) *B
 	}
 	if prev != nil && prev.LastSeen != nil {
 		continuous := prev.State == "active" && b.Handles > 0
-		if continuous || now.Sub(*prev.LastSeen) < e.window {
+		if continuous || now.Sub(*prev.LastSeen) < e.backupWindow {
 			b.FirstSeen, b.LastSeen = prev.FirstSeen, prev.LastSeen
 		}
 	}

@@ -45,7 +45,7 @@ The server ID defaults to the hostname. Use a distinct ID on each server.
 This example shows the default timing and threshold settings.
 
 ```sh
-./samba-monitor --watch --server-id example --interval 5s --recent-window 30m --threshold 4096
+./samba-monitor --watch --server-id example --interval 5s --recent-window 5m --threshold 4096
 ```
 
 Both modes add a `monitor` object. Check `monitor.health` before interpreting
@@ -68,9 +68,15 @@ Set `--backup-share` to the SMB share name, without a server or path.
 Repeat it for additional dedicated shares. Matching ignores case.
 
 ```sh
-./samba-monitor --watch --backup-share veeam-backup |
+./samba-monitor --watch --backup-share veeam-backup --backup-recent-window 30m |
   jq --unbuffered '.monitor.server | {state, backup}'
 ```
+
+Ordinary handles and significant TCP traffic use `--recent-window` (default
+5 minutes). Only handles matched to configured backup shares refresh
+`--backup-recent-window` (default 30 minutes). Both durations must be positive.
+A connected session stays recently active while either of its windows is open,
+provided its measurements are complete and there is no current activity.
 
 The optional `backup` object appears in server and session status in both
 modes. Its state is independent of bandwidth.
@@ -79,7 +85,7 @@ modes. Its state is independent of bandwidth.
 |---|---|
 | active | At least one handle matches the backup share, including read-only handles. |
 | possible | The available share or session matches are ambiguous. |
-| recent | Matching handles disappeared within the recent window (default 30 minutes). |
+| recent | Matching handles disappeared within the backup window (default 30 minutes). |
 | none | No current or recent match was observed. |
 | unknown | Samba collection failed during watch mode. |
 

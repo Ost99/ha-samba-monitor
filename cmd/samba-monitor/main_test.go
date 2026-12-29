@@ -33,7 +33,7 @@ func TestOnce(t *testing.T) {
 			return traffic.Sample{At: time.Now().Add(time.Duration(calls-2) * time.Second)}, nil
 		}
 		var buf bytes.Buffer
-		err := runOnce(context.Background(), &buf, command, collect, monitor.New("test", "dev", time.Minute, 4096))
+		err := runOnce(context.Background(), &buf, command, collect, monitor.New("test", "dev", time.Minute, time.Minute, 4096))
 		if failAt == 0 && err != nil || failAt != 0 && !errors.Is(err, denied) {
 			t.Fatalf("failure at %d: %v", failAt, err)
 		}
@@ -75,7 +75,7 @@ func TestWatchRecovery(t *testing.T) {
 		}
 		return traffic.Sample{At: time.Now()}, nil
 	}
-	if err := runWatch(ctx, &buf, command, collect, monitor.New("test", "dev", time.Minute, 4096), time.Millisecond); err != nil {
+	if err := runWatch(ctx, &buf, command, collect, monitor.New("test", "dev", time.Minute, time.Minute, 4096), time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 4 {

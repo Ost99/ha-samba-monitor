@@ -77,8 +77,11 @@ The monitor evaluates activity in this order.
    Missing and shared channels leave individual rates incomplete. Server
    totals still include shared traffic once.
 5. A server without sessions is disconnected. Connected sessions are
-   recently_active until the window expires after the last significant
-   traffic or observed handle. Otherwise they are idle.
+   recently_active while either activity window applies. Ordinary handles and
+   significant TCP traffic use the general window (5 minutes). Confirmed backup
+   handles use the backup window (30 minutes). Each timer runs from its last
+   observation. Ambiguous handles never extend the backup window. Otherwise
+   the session is idle.
 
 last_traffic records even small positive rates. recent_traffic uses significant
 traffic only. last_open_handle records when the handle was last seen.

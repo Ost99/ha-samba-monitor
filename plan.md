@@ -435,7 +435,7 @@ TCP counters represent transport-level traffic, not exact file payload sizes.
 
 ## 9. Phase 3 — Monitoring engine
 
-Status — Implemented in `--once` and `--watch`. The interval, recent window,
+Status — Implemented in `--once` and `--watch`. The interval, recent windows,
 threshold and server ID are configurable via CLI flags. Live validation of
 watch mode during backup pauses remains pending alongside the Phase 1 and 2
 target-host checks.
@@ -488,7 +488,8 @@ A lack of open files does not prove that a backup job has finished.
 ### Default activity settings
 
 - Polling interval: 5 seconds.
-- Recent activity window: 30 minutes.
+- General activity window: 5 minutes.
+- Configured backup share activity window: 30 minutes.
 - Significant traffic threshold: 4 KiB/s, configurable.
 - Open file handles: always visible regardless of traffic.
 - Open write handles: prominently indicated.
@@ -725,7 +726,8 @@ name = "Edda"
 [monitor]
 interval = "5s"
 command_timeout = "4s"
-recent_activity_window = "30m"
+recent_activity_window = "5m"
+backup_recent_activity_window = "30m"
 traffic_threshold_bytes_per_second = 4096
 
 [samba]

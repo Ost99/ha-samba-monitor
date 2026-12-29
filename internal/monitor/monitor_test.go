@@ -11,7 +11,7 @@ import (
 
 func TestActivity(t *testing.T) {
 	now := time.Now()
-	e := New("test", "dev", time.Minute, 4096)
+	e := New("test", "dev", time.Minute, time.Minute, 4096)
 	s := &samba.Snapshot{Version: "test", Sessions: map[string]samba.Session{"1": {Created: samba.Timestamp{Time: now.Add(-time.Hour)}}}}
 	rates := &traffic.Rates{Incoming: 4096}
 	r := &traffic.Report{Sessions: map[string]*traffic.Rates{"1": rates}, Total: *rates}
@@ -58,7 +58,7 @@ func TestActivity(t *testing.T) {
 
 func TestFailures(t *testing.T) {
 	now := time.Now()
-	e := New("test", "dev", time.Minute, 4096)
+	e := New("test", "dev", time.Minute, time.Minute, 4096)
 	s := &samba.Snapshot{Version: "test", Sessions: map[string]samba.Session{"1": {}}}
 	r := &traffic.Report{}
 	first := e.Observe(now, s, r)
@@ -102,7 +102,7 @@ func TestPoll(t *testing.T) {
 
 func TestIncompleteAndAmbiguous(t *testing.T) {
 	now := time.Now()
-	e := New("one", "dev", time.Minute, 10)
+	e := New("one", "dev", time.Minute, time.Minute, 10)
 	s := &samba.Snapshot{Sessions: map[string]samba.Session{"a": {}, "b": {}}}
 	r := &traffic.Report{Sessions: map[string]*traffic.Rates{"a": {}, "b": {}}, Incomplete: map[string]bool{"a": true}}
 	x := e.Observe(now, s, r)

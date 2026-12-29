@@ -32,7 +32,8 @@ func main() {
 	watch := flag.Bool("watch", false, "print one JSON snapshot per polling cycle")
 	server := flag.String("server-id", hostname, "server identifier")
 	interval := flag.Duration("interval", 5*time.Second, "watch polling interval")
-	window := flag.Duration("recent-window", 30*time.Minute, "recent activity window")
+	window := flag.Duration("recent-window", 5*time.Minute, "recent activity window for ordinary handles and TCP traffic")
+	backupWindow := flag.Duration("backup-recent-window", 30*time.Minute, "recent activity window for configured backup shares")
 	threshold := flag.Uint64("threshold", 4096, "significant combined TCP bytes per second")
 	var backupShares []string
 	flag.Func("backup-share", "SMB share name to mark as backup activity (repeatable)", func(name string) error {
@@ -48,11 +49,11 @@ func main() {
 		fmt.Println("samba-monitor", version)
 		return
 	}
-	if flag.NArg() != 0 || *showVersion || *once == *watch || *interval <= 0 || *window <= 0 || *threshold == 0 || strings.TrimSpace(*server) == "" {
+	if flag.NArg() != 0 || *showVersion || *once == *watch || *interval <= 0 || *window <= 0 || *backupWindow <= 0 || *threshold == 0 || strings.TrimSpace(*server) == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
-	engine := monitor.New(*server, version, *window, *threshold, backupShares...)
+	engine := monitor.New(*server, version, *window, *backupWindow, *threshold, backupShares...)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var err error

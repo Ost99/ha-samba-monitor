@@ -11,6 +11,8 @@ import (
 )
 
 type Activity struct {
+	lastOrdinaryOpen *time.Time
+
 	Backup          *Backup    `json:"backup,omitempty"`
 	State           string     `json:"state"`
 	Connected       bool       `json:"connected"`
@@ -53,6 +55,7 @@ type Engine struct {
 	backupShares []string
 	id           string
 	window       time.Duration
+	backupWindow time.Duration
 	threshold    float64
 	health       Health
 	server       Activity
@@ -60,8 +63,11 @@ type Engine struct {
 	created      map[string]time.Time
 }
 
-func New(id, version string, window time.Duration, threshold uint64, backupShares ...string) *Engine {
-	return &Engine{backupShares: backupShares, id: id, window: window, threshold: float64(threshold), health: Health{AgentVersion: version}}
+func New(id, version string, window, backupWindow time.Duration, threshold uint64, backupShares ...string) *Engine {
+	return &Engine{
+		backupShares: backupShares, id: id, window: window, backupWindow: backupWindow,
+		threshold: float64(threshold), health: Health{AgentVersion: version},
+	}
 }
 
 func (s *Status) update(now time.Time, ok bool) {
@@ -80,6 +86,7 @@ func (e *Engine) classify(now time.Time, a, prev Activity, r *traffic.Rates, sam
 	a.LastTraffic = prev.LastTraffic
 	a.LastSignificant = prev.LastSignificant
 	a.LastOpen = prev.LastOpen
+	a.lastOrdinaryOpen = prev.lastOrdinaryOpen
 	if r != nil {
 		a.Measured = r.Unknown == 0 && !incomplete
 		rate := r.Incoming + r.Outgoing
@@ -93,6 +100,10 @@ func (e *Engine) classify(now time.Time, a, prev Activity, r *traffic.Rates, sam
 	}
 	if a.Handles > 0 {
 		a.LastOpen = &now
+		// Mixed sessions can refresh both windows independently.
+		if a.Backup == nil || a.Handles > a.Backup.Handles {
+			a.lastOrdinaryOpen = &now
+		}
 	}
 	recent := func(t *time.Time) bool { return t != nil && now.Sub(*t) < e.window }
 	a.RecentTraffic = recent(a.LastSignificant)
@@ -107,7 +118,7 @@ func (e *Engine) classify(now time.Time, a, prev Activity, r *traffic.Rates, sam
 		a.State = "unknown"
 	case !a.Connected:
 		a.State = "disconnected"
-	case a.RecentTraffic || recent(a.LastOpen):
+	case a.RecentTraffic || recent(a.lastOrdinaryOpen) || (a.Backup != nil && a.Backup.State == "recent"):
 		a.State = "recently_active"
 	default:
 		a.State = "idle"
