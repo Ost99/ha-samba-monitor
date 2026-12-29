@@ -28,36 +28,54 @@ const (
 
 func main() {
 	hostname, _ := os.Hostname()
+	cfg := defaults(hostname)
+	configPath := flag.String("config", "", "run the MQTT service using a TOML file")
+	check := flag.Bool("check-config", false, "validate the service configuration offline")
 	showVersion := flag.Bool("version", false, "print agent version")
 	once := flag.Bool("once", false, "print one local Samba and TCP snapshot as JSON")
 	watch := flag.Bool("watch", false, "print one JSON snapshot per polling cycle")
-	server := flag.String("server-id", hostname, "server identifier")
-	interval := flag.Duration("interval", 5*time.Second, "watch polling interval")
-	window := flag.Duration("recent-window", 5*time.Minute, "recent activity window for ordinary handles and TCP traffic")
-	backupWindow := flag.Duration("backup-recent-window", 30*time.Minute, "recent activity window for configured backup shares")
-	threshold := flag.Uint64("threshold", 4096, "significant combined TCP bytes per second")
-	idle := flag.Duration("idle-samba-interval", time.Minute, "Samba polling interval with no connections")
-	var broker mqtt.Config
+	flag.StringVar(&cfg.Server.ID, "server-id", cfg.Server.ID, "server identifier")
+	flag.DurationVar(&cfg.Monitor.Interval, "interval", cfg.Monitor.Interval, "watch polling interval")
+	flag.DurationVar(&cfg.Monitor.Window, "recent-window", cfg.Monitor.Window, "recent activity window for ordinary handles and TCP traffic")
+	flag.DurationVar(&cfg.Monitor.BackupWindow, "backup-recent-window", cfg.Monitor.BackupWindow, "recent activity window for configured backup shares")
+	flag.Uint64Var(&cfg.Monitor.Threshold, "threshold", cfg.Monitor.Threshold, "significant combined TCP bytes per second")
+	flag.DurationVar(&cfg.Monitor.Idle, "idle-samba-interval", cfg.Monitor.Idle, "Samba polling interval with no connections")
+	broker := &cfg.MQTT
 	flag.StringVar(&broker.Broker, "mqtt-broker", "", "publish continuously to tcp://host:port or ssl://host:port")
 	flag.StringVar(&broker.Username, "mqtt-username", "", "MQTT account")
 	flag.StringVar(&broker.PasswordFile, "mqtt-password-file", "", "path to broker password")
 	flag.StringVar(&broker.CAFile, "mqtt-ca-file", "", "PEM trust root for broker TLS")
-	flag.StringVar(&broker.Prefix, "mqtt-prefix", "samba-monitor", "MQTT state topic prefix")
-	flag.StringVar(&broker.Discovery, "discovery-prefix", "homeassistant", "Home Assistant discovery prefix")
-	flag.DurationVar(&broker.Heartbeat, "mqtt-heartbeat", time.Minute, "maximum time between summaries")
-	flag.IntVar(&broker.MaxDetails, "mqtt-details-limit", 65536, "maximum session attributes in bytes")
+	flag.StringVar(&broker.Prefix, "mqtt-prefix", broker.Prefix, "MQTT state topic prefix")
+	flag.StringVar(&broker.Discovery, "discovery-prefix", broker.Discovery, "Home Assistant discovery prefix")
+	flag.DurationVar(&broker.Heartbeat, "mqtt-heartbeat", broker.Heartbeat, "maximum time between summaries")
+	flag.IntVar(&broker.MaxDetails, "mqtt-details-limit", broker.MaxDetails, "maximum session attributes in bytes")
 	flag.BoolVar(&broker.Filenames, "mqtt-filenames", false, "publish relative filenames")
 	flag.BoolVar(&broker.Identities, "mqtt-identities", false, "publish usernames, share names and visible client addresses")
-	var backupShares []string
+
 	flag.Func("backup-share", "SMB share name to mark as backup activity (repeatable)", func(name string) error {
 		name = strings.TrimSpace(name)
-		if name == "" || strings.ContainsAny(name, "/\\") {
+		if !validShare(name) {
 			return errors.New("expected a share name without a path")
 		}
-		backupShares = append(backupShares, name)
+		cfg.Samba.Shares = append(cfg.Samba.Shares, name)
 		return nil
 	})
 	flag.Parse()
+	if *check || *configPath != "" {
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name != "config" && f.Name != "check-config" {
+				fmt.Fprintln(os.Stderr, "service configuration cannot be combined with other flags")
+				os.Exit(2)
+			}
+		})
+		if *configPath == "" {
+			*configPath = defaultConfig
+		}
+		if err := cfg.load(*configPath); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+	}
 	publishing := broker.Broker != ""
 	modes := 0
 	for _, enabled := range []bool{*showVersion, *once, *watch, publishing} {
@@ -73,11 +91,11 @@ func main() {
 		fmt.Println("samba-monitor", version)
 		return
 	}
-	if *idle <= 0 || *interval <= 0 || *window <= 0 || *backupWindow <= 0 || *threshold == 0 || strings.TrimSpace(*server) == "" {
-		flag.Usage()
+	if cfg.Monitor.Idle <= 0 || cfg.Monitor.Interval <= 0 || cfg.Monitor.Window <= 0 || cfg.Monitor.BackupWindow <= 0 || cfg.Monitor.Threshold == 0 || strings.TrimSpace(cfg.Server.ID) == "" {
+		fmt.Fprintln(os.Stderr, "provide a server ID and positive monitor durations and threshold")
 		os.Exit(2)
 	}
-	engine := monitor.New(*server, version, *window, *backupWindow, *threshold, backupShares...)
+	engine := monitor.New(cfg.Server.ID, version, cfg.Monitor.Window, cfg.Monitor.BackupWindow, cfg.Monitor.Threshold, cfg.Samba.Shares...)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var err error
@@ -86,13 +104,19 @@ func main() {
 	} else {
 		var publisher *mqtt.Publisher
 		if publishing {
-			broker.Server = *server
-			broker.Interval = *interval
-			publisher, err = mqtt.New(broker)
+			broker.Server = cfg.Server.ID
+			broker.Interval = cfg.Monitor.Interval
+			publisher, err = mqtt.New(*broker)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(2)
+			}
+			if *check {
+				fmt.Println("Configuration valid")
+				return
+			}
 		}
-		if err == nil {
-			err = runWatch(ctx, os.Stdout, command, traffic.Collect, engine, *interval, *idle, publisher)
-		}
+		err = runWatch(ctx, os.Stdout, command, traffic.Collect, engine, cfg.Monitor.Interval, cfg.Monitor.Idle, publisher)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

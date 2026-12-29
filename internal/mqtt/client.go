@@ -18,11 +18,18 @@ import (
 )
 
 type Config struct {
-	Server, Broker, Prefix, Discovery string
-	Username, PasswordFile, CAFile    string
-	Interval, Heartbeat               time.Duration
-	MaxDetails                        int
-	Filenames, Identities             bool
+	Server       string        `toml:"-"`
+	Interval     time.Duration `toml:"-"`
+	Broker       string        `toml:"broker"`
+	Prefix       string        `toml:"topic_prefix"`
+	Discovery    string        `toml:"discovery_prefix"`
+	Username     string        `toml:"username"`
+	PasswordFile string        `toml:"password_file"`
+	CAFile       string        `toml:"ca_file"`
+	Heartbeat    time.Duration `toml:"heartbeat_interval"`
+	MaxDetails   int           `toml:"details_limit"`
+	Filenames    bool          `toml:"filenames"`
+	Identities   bool          `toml:"identities"`
 }
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
