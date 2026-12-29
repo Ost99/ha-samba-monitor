@@ -435,6 +435,11 @@ TCP counters represent transport-level traffic, not exact file payload sizes.
 
 ## 9. Phase 3 — Monitoring engine
 
+Status — Implemented in `--once` and `--watch`. The interval, recent window,
+threshold and server ID are configurable via CLI flags. Live validation of
+watch mode during backup pauses remains pending alongside the Phase 1 and 2
+target-host checks.
+
 ### Objective
 
 Combine Samba and TCP observations into a consistent monitoring snapshot.

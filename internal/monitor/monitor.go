@@ -1,0 +1,202 @@
+// Package monitor tracks activity across consecutive observations of one server.
+package monitor
+
+import (
+	"context"
+	"time"
+
+	"github.com/Ost99/ha-samba-monitor/internal/samba"
+	"github.com/Ost99/ha-samba-monitor/internal/traffic"
+)
+
+type Activity struct {
+	State           string     `json:"state"`
+	Connected       bool       `json:"connected"`
+	Handles         int        `json:"open_handles"`
+	WriteHandles    int        `json:"open_write_handles"`
+	Ambiguous       int        `json:"possible_handles"`
+	Duration        float64    `json:"session_seconds,omitempty"`
+	Measured        bool       `json:"traffic_measured"`
+	Transferring    bool       `json:"transferring"`
+	RecentTraffic   bool       `json:"recent_traffic"`
+	LastTraffic     *time.Time `json:"last_traffic"`
+	LastSignificant *time.Time `json:"last_significant_traffic"`
+	LastOpen        *time.Time `json:"last_open_handle"`
+}
+
+type Status struct {
+	Failed bool       `json:"failed"`
+	Last   *time.Time `json:"last_success"`
+	Age    *float64   `json:"age_seconds"`
+}
+
+type Health struct {
+	Samba        Status `json:"samba"`
+	Traffic      Status `json:"traffic"`
+	Complete     Status `json:"complete"`
+	AgentVersion string `json:"agent_version"`
+	SambaVersion string `json:"samba_version"`
+}
+
+type Snapshot struct {
+	ServerID      string                        `json:"server_id"`
+	At            time.Time                     `json:"observed_at"`
+	Server        Activity                      `json:"server"`
+	Sessions      map[string]Activity           `json:"sessions"`
+	HandleSeconds map[string]map[string]float64 `json:"handle_seconds"`
+	Health        Health                        `json:"health"`
+}
+
+type Engine struct {
+	id        string
+	window    time.Duration
+	threshold float64
+	health    Health
+	server    Activity
+	sessions  map[string]Activity
+	created   map[string]time.Time
+}
+
+func New(id, version string, window time.Duration, threshold uint64) *Engine {
+	return &Engine{id: id, window: window, threshold: float64(threshold), health: Health{AgentVersion: version}}
+}
+
+func (s *Status) update(now time.Time, ok bool) {
+	s.Failed = !ok
+	if ok {
+		s.Last = &now
+	}
+	if s.Last != nil {
+		age := now.Sub(*s.Last).Seconds()
+		s.Age = &age
+	}
+}
+
+func (e *Engine) classify(now time.Time, a, prev Activity, r *traffic.Rates, sambaOK, incomplete bool) Activity {
+	a.LastTraffic = prev.LastTraffic
+	a.LastSignificant = prev.LastSignificant
+	a.LastOpen = prev.LastOpen
+	if r != nil {
+		a.Measured = r.Unknown == 0 && !incomplete
+		rate := r.Incoming + r.Outgoing
+		if rate > 0 {
+			a.LastTraffic = &now
+		}
+		if rate >= e.threshold && rate > 0 {
+			a.Transferring = true
+			a.LastSignificant = &now
+		}
+	}
+	if a.Handles > 0 {
+		a.LastOpen = &now
+	}
+	recent := func(t *time.Time) bool { return t != nil && now.Sub(*t) < e.window }
+	a.RecentTraffic = recent(a.LastSignificant)
+	switch {
+	case !sambaOK:
+		a.State = "unknown"
+	case a.Transferring:
+		a.State = "transferring"
+	case a.Handles > 0:
+		a.State = "files_open"
+	case !a.Measured || a.Ambiguous > 0:
+		a.State = "unknown"
+	case !a.Connected:
+		a.State = "disconnected"
+	case a.RecentTraffic || recent(a.LastOpen):
+		a.State = "recently_active"
+	default:
+		a.State = "idle"
+	}
+	return a
+}
+
+// Observe accepts nil for an unavailable collector. Only history survives a
+// failure. Old counts and rates are never presented as current measurements.
+func (e *Engine) Observe(now time.Time, s *samba.Snapshot, r *traffic.Report) Snapshot {
+	e.health.Samba.update(now, s != nil)
+	e.health.Traffic.update(now, r != nil)
+	e.health.Complete.update(now, s != nil && r != nil && r.Total.Unknown == 0 && len(r.Incomplete) == 0)
+	out := Snapshot{ServerID: e.id, At: now}
+	var total *traffic.Rates
+	if r != nil {
+		total = &r.Total
+	}
+	if s != nil {
+		e.health.SambaVersion = s.Version
+		out.Sessions = make(map[string]Activity, len(s.Sessions))
+		out.countHandles(now, s)
+		created := make(map[string]time.Time, len(s.Sessions))
+		for id, session := range s.Sessions {
+			created[id] = session.Created.Time
+			prev := e.sessions[id]
+			if !created[id].Equal(e.created[id]) {
+				prev = Activity{}
+			}
+			a := out.Sessions[id]
+			a.Connected = true
+			a.Duration = max(0, now.Sub(created[id]).Seconds())
+			var rates *traffic.Rates
+			if r != nil {
+				rates = r.Sessions[id]
+			}
+			out.Sessions[id] = e.classify(now, a, prev, rates, true, r != nil && r.Incomplete[id])
+		}
+		e.sessions = out.Sessions
+		e.created = created
+	}
+	e.server = e.classify(now, out.Server, e.server, total, s != nil, r != nil && len(r.Incomplete) > 0)
+	out.Server = e.server
+	out.Health = e.health
+	return out
+}
+
+func (out *Snapshot) countHandles(now time.Time, s *samba.Snapshot) {
+	out.HandleSeconds = make(map[string]map[string]float64, len(s.Files))
+	out.Server.Connected = len(s.Sessions) > 0
+	for path, f := range s.Files {
+		durations := make(map[string]float64, len(f.Opens))
+		out.HandleSeconds[path] = durations
+		for id, h := range f.Opens {
+			durations[id] = max(0, now.Sub(h.Opened.Time).Seconds())
+			write := h.Mode == "write_only" || h.Mode == "read_write"
+			out.Server.Handles++
+			if write {
+				out.Server.WriteHandles++
+			}
+			for _, sid := range h.Sessions {
+				a := out.Sessions[sid]
+				if len(h.Sessions) == 1 {
+					a.Handles++
+					if write {
+						a.WriteHandles++
+					}
+				} else {
+					a.Ambiguous++
+				}
+				out.Sessions[sid] = a
+			}
+		}
+	}
+}
+
+// Poll runs immediately and waits for each cycle to finish. Skip missed
+// intervals instead of queuing work while a slow collector is running.
+func Poll(ctx context.Context, interval time.Duration, cycle func() error) error {
+	for ctx.Err() == nil {
+		start := time.Now()
+		if err := cycle(); err != nil {
+			return err
+		}
+		delay := interval - time.Since(start)
+		if delay <= 0 {
+			delay = interval
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(delay):
+		}
+	}
+	return nil
+}

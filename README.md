@@ -38,5 +38,26 @@ To verify kernel counters on Linux, run
 `TEST_SOCK_DIAG=1 go test -count=1 ./internal/traffic` with IPv4 and IPv6
 loopback available. This test creates temporary local TCP connections.
 
-The collector targets Samba 4.22.11. Continuous monitoring, MQTT and Home
-Assistant support are still planned.
+## Watch activity
+
+Run `./samba-monitor --watch` to emit one JSON object per line until Ctrl+C.
+The server ID defaults to the hostname. Use a distinct ID on each server.
+This example shows the default timing and threshold settings.
+
+```sh
+./samba-monitor --watch --server-id example --interval 5s --recent-window 30m --threshold 4096
+```
+
+Both modes add a `monitor` object. Check `monitor.health` before interpreting
+counts. `monitor.server` and `monitor.sessions` show activity, open handles
+and write-capable handles. The threshold is the combined incoming and
+acknowledged outgoing rate in bytes per second. Raw rates remain in `traffic`.
+
+Watch mode establishes a baseline on its first poll. Open files are visible
+immediately. History lives in memory and starts fresh on each invocation.
+Watch mode reports collector failures on stderr and retries on the next poll.
+A failed Samba collection omits the raw Samba fields and sets
+`monitor.sessions` to null. A failed TCP collection sets `traffic` to null.
+
+The collector targets Samba 4.22.11. MQTT and Home Assistant support are
+still planned.
