@@ -3,6 +3,19 @@
 The optional card reads existing Home Assistant MQTT entities. Use one card
 per Samba server. It adds no controls, subscriptions or backend components.
 
+## HACS installation
+
+After the first stable [release](https://github.com/Ost99/ha-samba-monitor/releases)
+with `samba-monitor-card.js`, use [Add to HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Ost99&repository=ha-samba-monitor&category=plugin)
+or open **HACS → ⋮ → Custom repositories**. Add
+`https://github.com/Ost99/ha-samba-monitor` as **Dashboard**.
+Download **Samba Monitor Card** and refresh the browser. Remove any old
+manual resource before loading the HACS copy. If managing resources in YAML,
+register `/hacsfiles/ha-samba-monitor/samba-monitor-card.js` as a module.
+
+Confirm [MQTT discovery](mqtt.md), then skip to [Add the card](#add-the-card).
+HACS manages the dashboard card only. Update the Linux agent separately.
+
 ## Manual installation
 
 1. Confirm that [MQTT discovery](mqtt.md) has created the server device.
@@ -22,7 +35,10 @@ per Samba server. It adds no controls, subscriptions or backend components.
    `/local/samba-monitor-card.js?v=1` as a JavaScript module. Resources may
    appear in the overflow menu with advanced mode enabled. On updates replace
    the file and increment the URL version to refresh browser caches.
-5. Add a **Manual** dashboard card. Replace `example` with the agent's server ID.
+
+## Add the card
+
+Add a **Manual** dashboard card. Replace `example` with the agent's server ID.
 
 ```yaml
 type: custom:samba-monitor-card
