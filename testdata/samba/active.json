@@ -1,0 +1,144 @@
+{
+  "timestamp": "2026-01-01T00:00:00.000000+0000",
+  "version": "4.22.11",
+  "sessions": {
+    "1": {
+      "session_id": "1",
+      "server_id": {
+        "pid": "42",
+        "task_id": "0",
+        "vnn": "4294967295",
+        "unique_id": "1"
+      },
+      "uid": 1001,
+      "gid": 1000,
+      "username": "test1",
+      "groupname": "example",
+      "creation_time": "2026-01-01T00:00:00.123456+00:00",
+      "expiration_time": "30828-01-01",
+      "remote_machine": "192.0.2.1",
+      "session_dialect": "SMB3_11",
+      "channels": {
+        "0": {
+          "channel_id": "0",
+          "local_address": "ipv4:192.0.2.2:445",
+          "remote_address": "ipv4:192.0.2.1:50000",
+          "creation_time": "2026-01-01T00:00:00.123456+00:00"
+        },
+        "1": {
+          "channel_id": "1",
+          "local_address": "ipv4:192.0.2.2:445",
+          "remote_address": "ipv4:192.0.2.1:50001",
+          "creation_time": "2026-01-01T00:00:00.123456+00:00"
+        }
+      }
+    },
+    "2": {
+      "session_id": "2",
+      "server_id": {
+        "pid": "42",
+        "task_id": "0",
+        "vnn": "4294967295",
+        "unique_id": "2"
+      },
+      "uid": 1002,
+      "gid": 1000,
+      "username": "test2",
+      "groupname": "example",
+      "creation_time": "2026-01-01T00:00:00.123456+00:00",
+      "expiration_time": "30828-01-01",
+      "remote_machine": "192.0.2.1",
+      "session_dialect": "SMB3_11"
+    }
+  },
+  "tcons": {
+    "10": {
+      "tcon_id": "10",
+      "session_id": "1",
+      "server_id": {
+        "pid": "42",
+        "task_id": "0",
+        "vnn": "4294967295",
+        "unique_id": "1"
+      },
+      "service": "share10",
+      "connected_at": "2026-01-01T00:00:00.123456+00:00"
+    },
+    "11": {
+      "tcon_id": "11",
+      "session_id": "1",
+      "server_id": {
+        "pid": "42",
+        "task_id": "0",
+        "vnn": "4294967295",
+        "unique_id": "1"
+      },
+      "service": "share11",
+      "connected_at": "2026-01-01T00:00:00.123456+00:00"
+    },
+    "12": {
+      "tcon_id": "12",
+      "session_id": "2",
+      "server_id": {
+        "pid": "42",
+        "task_id": "0",
+        "vnn": "4294967295",
+        "unique_id": "2"
+      },
+      "service": "share12",
+      "connected_at": "2026-01-01T00:00:00.123456+00:00"
+    }
+  },
+  "open_files": {
+    "/example/demo.temp": {
+      "service_path": "/example",
+      "filename": "demo.temp",
+      "fileid": {
+        "devid": 1,
+        "inode": 2,
+        "extid": 0
+      },
+      "num_pending_deletes": 0,
+      "opens": {
+        "42/1": {
+          "uid": 1001,
+          "server_id": {
+            "pid": "42",
+            "task_id": "0",
+            "vnn": "4294967295",
+            "unique_id": "1"
+          },
+          "share_file_id": "1",
+          "opened_at": "2026-01-01T00:00:00.123456+00:00",
+          "access_mask": {
+            "READ_DATA": true,
+            "WRITE_DATA": false,
+            "APPEND_DATA": false
+          },
+          "sharemode": {
+            "WRITE": true
+          }
+        },
+        "42/2": {
+          "uid": 1002,
+          "server_id": {
+            "pid": "42",
+            "task_id": "0",
+            "vnn": "4294967295",
+            "unique_id": "2"
+          },
+          "share_file_id": "2",
+          "opened_at": "2026-01-01T00:00:00.123456+00:00",
+          "access_mask": {
+            "READ_DATA": true,
+            "WRITE_DATA": false,
+            "APPEND_DATA": true
+          },
+          "sharemode": {
+            "WRITE": true
+          }
+        }
+      }
+    }
+  }
+}

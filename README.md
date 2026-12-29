@@ -20,3 +20,13 @@ GOOS=linux GOARCH=arm64 go build ./...
 ```
 
 See [architecture](docs/architecture.md) and the [development plan](plan.md).
+
+## Inspect Samba locally
+
+Run `./samba-monitor --once` on a Linux host where your account can run
+`/usr/bin/smbstatus --json`. This prints one JSON observation containing
+usernames, client addresses, share names and file paths. Keep the output private.
+A command failure, timeout or invalid response exits nonzero without a snapshot.
+
+The initial collector targets Samba 4.22.11. Traffic, continuous monitoring,
+MQTT and Home Assistant support are still planned.

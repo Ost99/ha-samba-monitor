@@ -164,6 +164,8 @@ Status — Implemented. See README.md for local checks.
 
 ## 7. Phase 1 — Samba collector
 
+Status — Implemented against synthetic fixtures. Live Samba validation remains pending.
+
 ### Objective
 
 Collect and normalize Samba sessions, shares and open file handles.
