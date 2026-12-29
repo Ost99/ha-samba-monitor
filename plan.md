@@ -400,8 +400,8 @@ Do not correlate exclusively by client IP.
 Example:
 
 ```text
-Local:  10.10.0.20:445
-Remote: 10.10.0.10:64574
+Local:  192.0.2.20:445
+Remote: 192.0.2.10:64574
 ```
 
 This allows sessions behind the same Tailscale subnet router or NAT gateway to be distinguished.
