@@ -1,0 +1,85 @@
+name: Release assets
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  TAG: ${{ github.event_name == 'pull_request' && 'v0.0.0-test' || github.ref_name }}
+
+jobs:
+  build:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          TEST_SOCK_DIAG=1 go test -race ./...
+      - working-directory: card
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - run: scripts/build-release.sh "$TAG"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: release/${{ env.TAG }}/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: dist
+      - working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check checksums.txt
+          if gh release view "$TAG" --json assets --jq '.assets[].name' > ../existing; then
+            # A manual release can also trigger the tag workflow. Never overwrite assets.
+            assets=(*.deb *.tar.gz samba-monitor-card.js checksums.txt)
+            missing=()
+            for asset in "${assets[@]}"; do
+              if ! grep -Fxq "$asset" ../existing; then
+                missing+=("$asset")
+              fi
+            done
+            if (( ${#missing[@]} == ${#assets[@]} )); then
+              gh release upload "$TAG" "${missing[@]}"
+            elif (( ${#missing[@]} > 0 )); then
+              echo "Partial release detected. Check existing assets before retrying." >&2
+              exit 1
+            fi
+          else
+            flags=(--verify-tag --generate-notes)
+            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$TAG" "${flags[@]}" ./*
+          fi

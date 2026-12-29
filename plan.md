@@ -698,9 +698,9 @@ Document the impact of recording detailed file and session attributes in the Hom
 
 ## 11. Phase 5 — Home Assistant dashboard card
 
-Status — Implemented for manual installation. Chromium tests cover synthetic
+Status — Implemented for manual installation and HACS. Chromium tests cover synthetic
 Home Assistant states and optional mini-graph-card history. Live dashboard
-validation and a later HACS distribution decision remain pending. See the
+validation and installation from a published release remain pending. See the
 [card guide](docs/card.md).
 
 ### Objective
@@ -760,7 +760,7 @@ Allow expansion of each session or share to show:
 
 Initially support manual installation as a Home Assistant dashboard resource.
 
-Evaluate HACS frontend distribution after the card is functional.
+Distribute the card as a HACS custom Dashboard repository using GitHub release assets.
 
 The card must be optional.
 
@@ -774,54 +774,21 @@ The card must be optional.
 
 ## 12. Phase 6 — Configuration and deployment
 
-### Example configuration
-
-```toml
-[server]
-id = "edda"
-name = "Edda"
-
-[monitor]
-interval = "5s"
-idle_samba_interval = "60s"
-command_timeout = "4s"
-recent_activity_window = "5m"
-backup_recent_activity_window = "30m"
-traffic_threshold_bytes_per_second = 4096
-
-[samba]
-command = "/usr/bin/smbstatus"
-backup_shares = ["veeam-backup"]
-
-[traffic]
-enabled = true
-ports = [445]
-
-[mqtt]
-heartbeat_interval = "60s"
-broker = "tcp://mqtt.example.net:1883"
-username = "samba-monitor"
-password_file = "/etc/samba-monitor/mqtt-password"
-topic_prefix = "samba-monitor"
-discovery_prefix = "homeassistant"
-
-[logging]
-level = "info"
-format = "text"
-```
-
-This configuration is illustrative. Finalize names and defaults during implementation.
+The Debian package includes the [TOML defaults](deploy/config.example.toml),
+a hardened systemd unit and a man page. See [installation](docs/installation.md).
+Live testing on a Debian Samba host remains pending.
 
 ### Installation layout
 
 ```text
-/usr/local/bin/samba-monitor
+/usr/bin/samba-monitor
 /etc/samba-monitor/config.toml
 /etc/samba-monitor/mqtt-password
-/etc/systemd/system/samba-monitor.service
+/usr/lib/systemd/system/samba-monitor.service
+/usr/share/man/man1/samba-monitor.1.gz
 ```
 
-Debian packages may use distribution-appropriate paths.
+The operator supplies the password file separately.
 
 ### Privileges
 
@@ -936,7 +903,7 @@ Build Linux amd64 and arm64 binaries.
 
 Use versioned GitHub releases and publish checksums.
 
-Add Debian packages after standalone binary deployment is verified.
+Build amd64 and arm64 Debian packages alongside the standalone binaries and HACS card on each versioned release.
 
 ### Performance testing
 
@@ -1021,7 +988,7 @@ Resolve these during the relevant development phase:
 - Maximum detailed snapshot size.
 - Minimum supported Samba version beyond 4.22.
 - Debian packaging strategy.
-- HACS distribution strategy.
+- Live HACS installation and upgrade validation.
 - Final project license.
 
 ## 18. Initial execution order
