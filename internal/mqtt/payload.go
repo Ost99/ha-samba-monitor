@@ -26,6 +26,14 @@ func binaryState(b bool) string {
 	return "OFF"
 }
 
+func lastActivity(a monitor.Activity) *time.Time {
+	last := a.LastSignificant
+	if a.LastOpen != nil && (last == nil || last.Before(*a.LastOpen)) {
+		last = a.LastOpen
+	}
+	return last
+}
+
 func (f Frame) summary() map[string]any {
 	a := f.Monitor.Server
 	state := map[string]any{"status": a.State}
@@ -59,10 +67,7 @@ func (f Frame) summary() map[string]any {
 	state["open_write_handles"] = a.WriteHandles
 	state["files_open"] = binaryState(a.Handles > 0)
 	state["write_handles_open"] = binaryState(a.WriteHandles > 0)
-	last := a.LastSignificant
-	if a.LastOpen != nil && (last == nil || last.Before(*a.LastOpen)) {
-		last = a.LastOpen
-	}
+	last := lastActivity(a)
 	state["last_activity"] = last
 	if last != nil && a.State == "idle" {
 		state["idle_duration"] = int64(f.Monitor.At.Sub(*last).Seconds())
@@ -88,6 +93,16 @@ func (f Frame) details(c Config) map[string]any {
 		return map[string]any{"available": false, "sessions": nil, "handles": nil}
 	}
 	sessions := map[string]any{}
+	paths := map[string]int{}
+	for _, file := range f.Samba.Files {
+		seen := map[string]bool{}
+		for _, h := range file.Opens {
+			if len(h.Sessions) == 1 && !seen[h.Sessions[0]] {
+				paths[h.Sessions[0]]++
+				seen[h.Sessions[0]] = true
+			}
+		}
+	}
 	shares := map[string][]string{}
 	for _, share := range f.Samba.Shares {
 		shares[share.Session] = append(shares[share.Session], share.Name)
@@ -95,6 +110,12 @@ func (f Frame) details(c Config) map[string]any {
 	for id, s := range f.Samba.Sessions {
 		a := f.Monitor.Sessions[id]
 		item := map[string]any{"started": s.Created, "state": a.State, "open_handles": a.Handles, "write_handles": a.WriteHandles}
+		item["open_files"] = paths[id]
+		// Live observations already indicate current activity. Publish the final
+		// timestamp once it stops to avoid rewriting idle handle details each poll.
+		if !a.Transferring && a.Handles == 0 {
+			item["last_activity"] = lastActivity(a)
+		}
 		item["share_connections"] = len(shares[id])
 		if f.Traffic != nil && !f.Traffic.Incomplete[id] {
 			if rates := f.Traffic.Sessions[id]; rates != nil && rates.Unknown == 0 {
@@ -119,6 +140,11 @@ func (f Frame) details(c Config) map[string]any {
 		for _, id := range slices.Sorted(maps.Keys(file.Opens)) {
 			h := file.Opens[id]
 			item := map[string]any{"mode": h.Mode, "opened": h.Opened, "candidate_sessions": h.Sessions}
+			if matched, possible := f.Monitor.BackupMatch(h); matched {
+				item["backup"] = "matched"
+			} else if possible {
+				item["backup"] = "possible"
+			}
 			if c.Filenames {
 				item["filename"] = file.Name
 			}
