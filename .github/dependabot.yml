@@ -1,0 +1,24 @@
+# The toolchain line in go.mod may still need manual updates.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+  - package-ecosystem: npm
+    directory: /card
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
