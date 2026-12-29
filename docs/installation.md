@@ -37,6 +37,8 @@ Edit `/etc/samba-monitor/config.toml` with `sudoedit`. The installed
   and five minutes for general activity.
 - Set `mqtt.broker`, for example `ssl://broker.example.net:8883`.
   Plain `tcp://` sends passwords and telemetry unencrypted.
+  The monitor logs a warning if it sends a password this way to another host,
+  or if the password file is accessible to other users.
 - For authentication, set `mqtt.username` and `mqtt.password_file`. Use an
   absolute path such as `/etc/samba-monitor/mqtt-password`. Reuse an existing
   root-only password file or create one with the following commands. Enter

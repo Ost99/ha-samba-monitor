@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -85,6 +86,26 @@ func (c Config) options() (*paho.ClientOptions, error) {
 		o.SetUsername(c.Username).SetPassword(password)
 	}
 	return o, nil
+}
+
+// Warnings reports settings that work but can expose the broker password.
+func (c Config) Warnings() []string {
+	if c.Username == "" {
+		return nil
+	}
+	var warnings []string
+	if u, err := url.Parse(c.Broker); err == nil && u.Scheme == "tcp" && !loopback(u.Hostname()) {
+		warnings = append(warnings, "MQTT password is sent unencrypted over tcp://, prefer ssl://")
+	}
+	if info, err := os.Stat(c.PasswordFile); err == nil && info.Mode().Perm()&0o007 != 0 {
+		warnings = append(warnings, "MQTT password file is accessible to other users, run chmod 600 on it")
+	}
+	return warnings
+}
+
+func loopback(host string) bool {
+	addr, err := netip.ParseAddr(host)
+	return host == "localhost" || err == nil && addr.IsLoopback()
 }
 
 // Publisher holds only the newest frame. Collection never waits for a broker.
