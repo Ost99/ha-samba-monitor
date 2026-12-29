@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a matched set of HACS and Linux assets. Requires npm ci in card/.
+# Build a matched set of HACS and Linux assets. Run scripts/build-card.sh first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tag=${1:?expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.1}
@@ -16,14 +16,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$out"
 
-npm --prefix card run build
 card=samba-monitor-card.js
 cp "card/dist/$card" "$out/$card"
-{
-    printf '\n/*!\n'
-    cat LICENSE card/node_modules/lit/LICENSE
-    printf '\n*/\n'
-} >> "$out/$card"
 
 go mod download
 {
