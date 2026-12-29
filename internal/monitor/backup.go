@@ -25,12 +25,13 @@ type BackupHistory struct {
 	AgeSeconds      float64   `json:"age_seconds"`
 }
 
+// BackupMatch reports definite and possible matches for the dashboard.
 // A session can have several tree connections. Only count a handle when
 // every candidate share is configured and the session is unambiguous.
-func backupMatch(h samba.Handle, backupIDs map[string]bool) (matched, possible bool) {
+func (s Snapshot) BackupMatch(h samba.Handle) (matched, possible bool) {
 	hits := 0
 	for _, id := range h.Shares {
-		if backupIDs[id] {
+		if s.backupIDs[id] {
 			hits++
 		}
 	}

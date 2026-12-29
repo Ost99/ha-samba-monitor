@@ -1,0 +1,135 @@
+.TH SAMBA-MONITOR 1 "December 2026" "HA Samba Monitor" "User Commands"
+.SH NAME
+samba-monitor \- inspect Samba activity and publish monitoring data to Home Assistant
+.SH SYNOPSIS
+.B samba-monitor
+.BR \-\-once " | " \-\-watch
+.RI [ options ]
+.br
+.B samba-monitor \-\-mqtt-broker
+.I URI
+.RI [ options ]
+.br
+.B samba-monitor \-\-config
+.I FILE
+.br
+.B samba-monitor \-\-check-config
+.RB [ \-\-config
+.IR FILE ]
+.br
+.B samba-monitor \-\-version
+.SH DESCRIPTION
+Reads smbstatus JSON and Linux TCP diagnostics for established connections
+on local port 445. Open handles can persist without traffic.
+Neither idle status nor backup history guarantees that maintenance is safe.
+No server management commands are accepted.
+.SH MODES
+.TP
+.B \-\-once
+Print one JSON observation. No broker is required.
+.TP
+.B \-\-watch
+Print continuous observations, one JSON object per line.
+.TP
+.BI \-\-mqtt-broker " URI"
+Publish continuously with MQTT Discovery.
+Use ssl://host:8883 for verified TLS or tcp://host:1883 for plaintext.
+.TP
+.BI \-\-config " FILE"
+Run the MQTT publisher with TOML settings. Cannot be combined with
+individual settings on the command line.
+.TP
+.B \-\-check-config
+Validate settings and credential files without connecting to the broker.
+Defaults to /etc/samba-monitor/config.toml.
+.TP
+.B \-\-version
+Print the agent version.
+.SH OPTIONS
+.TP
+.BI \-\-server-id " ID"
+Stable device identifier. Defaults to the hostname.
+.TP
+.BI \-\-interval " DURATION"
+Poll every 5s by default.
+.TP
+.BI \-\-idle-samba-interval " DURATION"
+Collect Samba every 60s on an empty server. TCP sampling continues.
+.TP
+.BI \-\-backup-share " NAME"
+Mark activity on a dedicated SMB share. Repeat for more shares.
+.TP
+.BI \-\-backup-recent-window " DURATION"
+Keep previous backup activity recent for 30m by default.
+.TP
+.BI \-\-recent-window " DURATION"
+Keep general activity recent for 5m by default.
+.TP
+.BI \-\-threshold " BYTES"
+Significant combined traffic per second. Default 4096.
+.TP
+.BI \-\-mqtt-username " NAME"
+Broker username. Use with the password file.
+.TP
+.BI \-\-mqtt-password-file " PATH"
+Read the password from a separate file. Restrict access to the service user.
+.TP
+.BI \-\-mqtt-ca-file " PATH"
+Use a PEM CA bundle instead of the system trust store for TLS.
+.TP
+.BI \-\-mqtt-prefix " PREFIX"
+State topic prefix. Default samba-monitor.
+.TP
+.BI \-\-discovery-prefix " PREFIX"
+Home Assistant discovery prefix. Default homeassistant.
+.TP
+.BI \-\-mqtt-heartbeat " DURATION"
+Refresh unchanged summary and health data every 60s by default.
+.TP
+.BI \-\-mqtt-details-limit " BYTES"
+Session attributes limit. Default 65536.
+.TP
+.B \-\-mqtt-filenames
+Publish relative filenames.
+.TP
+.B \-\-mqtt-identities
+Publish usernames, visible addresses and share names.
+.SH SERVICE
+Set the broker and authentication in /etc/samba-monitor/config.toml.
+First installation leaves the service disabled.
+.PP
+.EX
+sudo samba-monitor \-\-check-config
+sudo systemctl enable \-\-now samba-monitor.service
+sudo journalctl \-u samba-monitor.service \-f
+.EE
+.PP
+After editing settings, check them again and restart samba-monitor.service.
+Samba 4.22 requires root to run smbstatus. Local JSON may include sensitive
+paths and usernames. Use TLS for credentials and sensitive telemetry.
+.SH FILES
+.TP
+.I /etc/samba-monitor/config.toml
+Service configuration preserved on upgrades.
+.TP
+.I /usr/share/doc/samba-monitor/mqtt.md
+MQTT and Home Assistant setup.
+.SH EXIT STATUS
+Zero on success, one on runtime failure and two on invalid options or configuration.
+Continuous monitoring retries transient collector and broker failures.
+.SH SEE ALSO
+.BR smbstatus (1),
+.BR systemctl (1),
+.BR journalctl (1)
+.PP
+.UR https://github.com/Ost99/ha-samba-monitor
+Project and documentation
+.UE
+.br
+.UR https://github.com/Ost99/ha-samba-monitor/releases
+Releases and checksums
+.UE
+.br
+.UR https://github.com/Ost99/ha-samba-monitor/issues
+Issue tracker
+.UE

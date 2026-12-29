@@ -137,3 +137,31 @@ func TestIdleHeartbeat(t *testing.T) {
 		}
 	}
 }
+
+func TestCardDetails(t *testing.T) {
+	now := time.Now()
+	engine := monitor.New("test", "dev", time.Minute, time.Minute, 4096, "backup")
+	h := samba.Handle{Sessions: []string{"1"}, Shares: []string{"b"}, Mode: "read_only", Opened: samba.Timestamp{Time: now}}
+	s := &samba.Snapshot{
+		Sessions: map[string]samba.Session{"1": {Created: samba.Timestamp{Time: now}}},
+		Shares:   map[string]samba.Share{"b": {Name: "backup", Session: "1"}},
+		Files:    map[string]samba.File{"private": {Opens: map[string]samba.Handle{"1": h, "2": h}}},
+	}
+	frame := Frame{Samba: s, Monitor: engine.Observe(now, s, nil)}
+	details := frame.details(config())
+	item := details["sessions"].(map[string]any)["1"].(map[string]any)
+	if item["open_files"] != 1 || item["open_handles"] != 2 {
+		t.Fatal(item)
+	}
+	for _, handle := range details["handles"].([]map[string]any) {
+		if handle["backup"] != "matched" || handle["filename"] != nil {
+			t.Fatal(handle)
+		}
+	}
+	s.Files = nil
+	frame.Monitor = engine.Observe(now.Add(time.Minute), s, nil)
+	item = frame.details(config())["sessions"].(map[string]any)["1"].(map[string]any)
+	if last, ok := item["last_activity"].(*time.Time); !ok || !last.Equal(now) {
+		t.Fatal(item)
+	}
+}

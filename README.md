@@ -4,6 +4,13 @@ A read-only Linux agent for inspecting Samba activity before manual maintenance.
 Idle connections and quiet backups can look alike. This tool cannot establish
 that a reboot is safe.
 
+## Installation
+
+- On the Samba server, follow the [Debian service guide](docs/installation.md)
+  for amd64 or arm64. The package includes `man samba-monitor`.
+- In Home Assistant, configure [MQTT discovery](docs/mqtt.md) and optionally
+  install the [dashboard card via HACS](docs/card.md).
+
 ## Development
 
 Use Go 1.24 or newer. Build with `go build ./cmd/samba-monitor` and run
@@ -121,3 +128,21 @@ a single matching poll. `age_seconds` measures time since the last match
 and updates each poll. The previous period remains visible during a new one
 until that period expires. Server history survives client disconnects.
 Session history ends on disconnect. Restarting the agent clears both.
+
+## Optional dashboard card
+
+The [dashboard card guide](docs/card.md) covers building and installing the
+single JavaScript module, mapping MQTT entities and enabling optional
+mini-graph-card bandwidth history.
+
+## Release builds
+
+After `npm --prefix card ci`, run `scripts/build-release.sh v0.0.0-test`
+on Linux with Go, Node.js 24 and dpkg. The script builds and checks the
+card, Linux archives, Debian packages and SHA-256 checksums under
+`release/v0.0.0-test/`. Pull requests build test assets without publishing.
+
+Pushing a tag like `v1.2.3` creates a GitHub release. A tag like
+`v1.2.3-rc.1` creates a prerelease with Debian version `1.2.3~rc.1`.
+Publishing a release manually with the same tag format also triggers packaging.
+The workflow refuses to overwrite a partial set of existing assets.

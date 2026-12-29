@@ -64,8 +64,9 @@ Use the previous backup last-seen timestamp to display elapsed time locally.
 
 ## Session privacy and recorder usage
 
-The default details include session IDs, counts, activity, attributable rates,
-access modes and timestamps. `--mqtt-identities` adds usernames, client
+The default details include session IDs, per-session open path counts,
+activity and its last observed time when quiet, attributable rates, handle
+access modes, backup designations and timestamps. `--mqtt-identities` adds usernames, client
 addresses and share names. `--mqtt-filenames` adds relative filenames.
 The agent omits service paths and credentials. The default details limit is
 65536 bytes. Set `--mqtt-details-limit` between 128 and 1048576 bytes.

@@ -1,0 +1,33 @@
+[Unit]
+Description=Read-only Samba activity monitor for Home Assistant
+Documentation=man:samba-monitor(1) https://github.com/Ost99/ha-samba-monitor
+After=network-online.target smbd.service
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=exec
+# Samba 4.22 smbstatus requires real and effective UID 0.
+User=root
+ExecStart=/usr/bin/samba-monitor --config /etc/samba-monitor/config.toml
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictSUIDSGID=yes
+InaccessiblePaths=-/srv -/media -/mnt
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

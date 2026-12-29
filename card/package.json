@@ -1,0 +1,17 @@
+{
+  "name": "samba-monitor-card",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/card.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/samba-monitor-card.js",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.7",
+    "playwright": "^1.66.1",
+    "typescript": "^5.9.3"
+  }
+}

@@ -43,6 +43,7 @@ type Health struct {
 }
 
 type Snapshot struct {
+	backupIDs     map[string]bool
 	ServerID      string                        `json:"server_id"`
 	At            time.Time                     `json:"observed_at"`
 	Server        Activity                      `json:"server"`
@@ -183,12 +184,12 @@ func (e *Engine) countHandles(out *Snapshot, now time.Time, s *samba.Snapshot) {
 	out.HandleSeconds = make(map[string]map[string]float64, len(s.Files))
 	out.Server.Connected = len(s.Sessions) > 0
 	backupSessions := make(map[string]bool)
-	backupIDs := make(map[string]bool)
+	out.backupIDs = make(map[string]bool)
 	for id, share := range s.Shares {
 		for _, name := range e.backupShares {
 			if strings.EqualFold(share.Name, name) {
 				backupSessions[share.Session] = true
-				backupIDs[id] = true
+				out.backupIDs[id] = true
 				break
 			}
 		}
@@ -199,7 +200,7 @@ func (e *Engine) countHandles(out *Snapshot, now time.Time, s *samba.Snapshot) {
 		for id, h := range f.Opens {
 			durations[id] = max(0, now.Sub(h.Opened.Time).Seconds())
 			write := h.Mode == "write_only" || h.Mode == "read_write"
-			matched, possible := backupMatch(h, backupIDs)
+			matched, possible := out.BackupMatch(h)
 			if matched || possible {
 				out.Server.addBackup(write, possible)
 			}
