@@ -165,3 +165,51 @@ func TestCardDetails(t *testing.T) {
 		t.Fatal(item)
 	}
 }
+
+func TestWarnings(t *testing.T) {
+	path := t.TempDir() + "/password"
+	if err := os.WriteFile(path, []byte("secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		broker, user string
+		mode         os.FileMode
+		want         string
+	}{
+		{"ssl://broker.example:8883", "monitor", 0600, ""},
+		{"ssl://broker.example:8883", "monitor", 0640, ""},
+		{"ssl://broker.example:8883", "monitor", 0644, "file"},
+		{"tcp://broker.example:1883", "monitor", 0600, "tcp"},
+		{"TCP://broker.example:1883", "monitor", 0604, "tcp,file"},
+		{"tcp://localhost:1883", "monitor", 0600, ""},
+		{"tcp://127.0.0.1:1883", "monitor", 0600, ""},
+		{"tcp://[::1]:1883", "monitor", 0600, ""},
+		{"tcp://broker.example:1883", "", 0600, ""},
+	} {
+		if err := os.Chmod(path, test.mode); err != nil {
+			t.Fatal(err)
+		}
+		c := config()
+		c.Broker, c.Username = test.broker, test.user
+		if test.user != "" {
+			c.PasswordFile = path
+		}
+		if _, err := c.options(); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, warning := range c.Warnings() {
+			kind := "file"
+			if strings.Contains(warning, "tcp://") {
+				kind = "tcp"
+			}
+			if strings.Contains(warning, "secret") {
+				t.Fatal("password leaked")
+			}
+			got = append(got, kind)
+		}
+		if strings.Join(got, ",") != test.want {
+			t.Errorf("%s %o: got %v want %q", test.broker, test.mode, got, test.want)
+		}
+	}
+}

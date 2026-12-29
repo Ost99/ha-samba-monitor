@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"strings"
@@ -110,6 +111,9 @@ func main() {
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(2)
+			}
+			for _, warning := range broker.Warnings() {
+				slog.Warn(warning)
 			}
 			if *check {
 				fmt.Println("Configuration valid")
