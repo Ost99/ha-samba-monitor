@@ -11,10 +11,19 @@ sudo apt install ./samba-monitor_*_"$(dpkg --print-architecture)".deb
 man samba-monitor
 ```
 
-Proceed only if the downloaded package is listed as OK. The package depends
-on Samba, CA certificates and Debian init helpers. Its scripts leave Samba
-configuration and services alone. First installation leaves the monitor stopped
-and disabled until you configure it.
+Proceed only if the downloaded package is listed as OK. The checksum detects a
+damaged download. To confirm that this repository's release workflow built a
+package newer than v0.1.1, use the [GitHub CLI](https://cli.github.com) on any
+machine before installing.
+
+```sh
+gh attestation verify samba-monitor_*.deb --repo Ost99/ha-samba-monitor \
+  --signer-workflow Ost99/ha-samba-monitor/.github/workflows/release.yml
+```
+
+The package depends on Samba, CA certificates and Debian init helpers. Its
+scripts leave Samba configuration and services alone. First installation leaves
+the monitor stopped and disabled until you configure it.
 
 ## Configure the publisher
 
