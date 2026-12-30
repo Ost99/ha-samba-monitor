@@ -33,6 +33,9 @@ type Config struct {
 	Identities   bool          `toml:"identities"`
 }
 
+// The agent never subscribes, so a broker only sends it short acknowledgements.
+const maxIncomingPacket = 1024
+
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 var prefix = regexp.MustCompile(`^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*$`)
 
@@ -54,6 +57,7 @@ func (c Config) options() (*paho.ClientOptions, error) {
 	o := paho.NewClientOptions().AddBroker(c.Broker).SetClientID("samba-monitor-"+c.Server).
 		SetAutoReconnect(false).SetCleanSession(true).SetConnectTimeout(5*time.Second).
 		SetWriteTimeout(4*time.Second).SetKeepAlive(20*time.Second).
+		SetMaxIncomingPacketSize(maxIncomingPacket).
 		SetWill(c.root()+"/availability", "offline", 1, true)
 	if u.Scheme == "ssl" {
 		cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: u.Hostname()}

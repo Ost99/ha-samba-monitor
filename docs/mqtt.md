@@ -37,7 +37,8 @@ Discovery configurations use
 `homeassistant/<component>/example/<entity>/config`. Adjust prefixes with
 `--mqtt-prefix` and `--discovery-prefix`. Grant the agent write access only to
 its own telemetry topics and its sensor and binary_sensor discovery topics.
-The agent has no subscriptions. Restrict read access to authorized consumers.
+The agent has no subscriptions and disconnects if the broker sends a packet
+larger than 1 KiB. Restrict read access to authorized consumers.
 
 | Topic suffix | Contents | Retained |
 |---|---|---|
