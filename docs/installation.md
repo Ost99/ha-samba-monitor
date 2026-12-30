@@ -13,8 +13,9 @@ man samba-monitor
 
 Proceed only if the downloaded package is listed as OK. The checksum detects a
 damaged download. To confirm that this repository's release workflow built a
-package newer than v0.1.1, use the [GitHub CLI](https://cli.github.com) on any
-machine before installing.
+package newer than v0.1.1, use [GitHub CLI](https://cli.github.com) 2.51 or
+newer on any machine before installing. Debian 13 packages an older version
+without this command.
 
 ```sh
 gh attestation verify samba-monitor_*.deb --repo Ost99/ha-samba-monitor \
